@@ -37,7 +37,7 @@
 
 // only destroys pointers, files need different handling
 #if !defined(destroy) && !defined(destroy_arr)
-#    define destroy(x) do { free(x); (x) = NULL; } while(0)
+#    define destroy(x) do { void *ptr__ = (x); if (ptr__) free(ptr__); (x) = NULL; } while(0)
 #    define destroy_arr(a, len) \
       do { \
         void **arr_ = (void**)(a); /* this is theoretically undefined-behaviour but for now it's fine */ \

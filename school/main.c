@@ -10,19 +10,42 @@ typedef struct TomoritettAdat {
     unsigned int checksum;  // Az adatintegritást védő ellenőrző összeg
     RleBlokk* blokkok;      // Dinamikusan foglalt tömb a blokkoknak
 } TomoritettAdat;
-#define Adat TomoritettAdat /* define, not typedef, so no conflict */
 
+TomoritettAdat *tomorit(const char* nyers_szoveg);
+char* kitomorit(const TomoritettAdat* adat);
 
 // "Olvasható, átlátható forráskód!" - how should I do that ?
 // ...
 
-TomoritettAdat *tomorit(const char* nyers_szoveg);
-char* kitomorit(const TomoritettAdat* adat);
+#define Adat TomoritettAdat /* nicer name */
 Adat *parse(str raw);
-size_t length(const Adat* adat);
-bool append_blokk(Adat *adat, size_t *cap, RleBlokk b);
-long check_sum(const Adat *adat);
-bool print_adat(const Adat *adat, FILE *out);
+
+size_t length(const Adat* adat) {
+    if (!adat) return 0;
+    RleBlokk *arr = adat->blokkok, *end = arr + adat->blokkok_szama, b;
+    if (!arr) return 0;
+    size_t len = 0;
+    while (arr != end) {
+        b = *arr;
+        len += (size_t)b.darabszam;
+        arr++;
+    }
+    return len;
+}
+long check_sum(const Adat *adat) {
+    if (!adat) return -1;
+    RleBlokk *arr = adat->blokkok, *end = arr + adat->blokkok_szama, b;
+    if (!arr) return -1;
+    long cs = 0;
+    while (arr != end) {
+        b = *arr;
+        cs *= 31;
+        cs += (unsigned int)b.karakter + (unsigned int)b.darabszam;
+        cs %= 1000000007;
+        arr++;
+    }
+    return (uint)cs;
+}
 
 void print_header(const Adat *adat) {
     long ch = check_sum(adat);
@@ -59,9 +82,11 @@ str read_from(const char *arg, bool decomp) {
         ptrdiff_t red = fgetbatch(&var, &cap, fp, false);
         fclose(fp);
         if (red == 0) {
+            destroy(var);
             fputs("no file data\n", stderr);
             return NULL;
         } else if (red < 0) {
+            destroy(var);
             perror("file read");
             return NULL;
         }
@@ -70,9 +95,8 @@ str read_from(const char *arg, bool decomp) {
     if (decomp) {
         Adat *adat = parse(var);
         destroy(var);
-        if (!adat) {
+        if (!adat)
             return NULL;
-        }
         str raw_txt = kitomorit(adat);
         destroy(adat->blokkok);
         destroy(adat);
@@ -94,8 +118,23 @@ str read_from(const char *arg, bool decomp) {
 }
 
 bool print_wrap(const Adat *adat, FILE *out, bool comp) {
-    if (comp)
-        return print_adat(adat, out);
+    if (!adat)
+        return false;
+    if (comp) {
+        if (check_sum(adat) != adat->checksum) { // only for debug
+            fputs("checked 'checksum' BUT it does Not match\n", stdout);
+            return false;
+        }
+        // HEADER: <blokkok_szama>;CS:<kiszámított_checksum>
+        fprintf(out, "HEADER: "FMT_int";CS:"FMT_uint"\n", adat->blokkok_szama, adat->checksum);
+        arr_foreach(RleBlokk, var, adat->blokkok, adat->blokkok_szama) {
+            // <karakter_ascii_kodja>;<darabszam>
+            // uint so parsing is easier (no negatives)
+            //  - 2 step convert, so negative stays "real" data, not a giant 32bit num
+            fprintf(out, FMT_uint";"FMT_int"\n", (uint)(uchar)var.karakter, var.darabszam);
+        }
+        return true;
+    }
 
     str txt = kitomorit(adat);
     if (!txt)
@@ -119,7 +158,7 @@ bool write_to(cstr arg, const Adat *adat, bool comp) {
 
     if (file_exist(arg)) {
         fputs("out file already exist, overwrite?\n", stdout);
-        if (!confirm("confirm [y/n]: "))
+        if (!confirm("confirm y/n: "))
             return false;
     }
     FILE *fp = fopen(arg, "w");
@@ -181,7 +220,6 @@ A program a parancssori argumentumként beolvasott fájlt
         goto memch;
     }
     str archive = change_ext(arg, ".archive"); // archive
-    puts(archive);
     ret = write_to(archive, adat, true); // write it out, with compression
     destroy(adat->blokkok);
     destroy(adat);
@@ -225,7 +263,7 @@ memch:;
     return ret;
 body:;
     str inp = inps_s("Input file (default stdin): ");
-    bool decomp = confirm("encoded? [y/n]: ");
+    bool decomp = confirm("encoded? y/n: ");
     str txt = read_from(inp, decomp);
     destroy(inp);
     if (!txt) {
@@ -241,7 +279,7 @@ body:;
     print_header(adat);
 
     str out = inps_s("Output file: ");
-    bool comp = confirm("compress? [y/n]: ");
+    bool comp = confirm("compress? y/n: ");
     ret = write_to(out, adat, comp);
     destroy(out);
     destroy(adat->blokkok);
@@ -271,10 +309,10 @@ cstr next_line(str *text) {
             line += p; \
         } \
     } while (0)
-
 Adat *parse(str raw) {
     size_t len = 0;
-    if (!raw || !(len = strlen(raw))) {
+    cstr line = NULL;
+    if (!raw || !(len = strlen(raw)) || !(line = next_line(&raw))) {
         fputs("no input\n", stderr);
         return NULL;
     }
@@ -284,7 +322,6 @@ Adat *parse(str raw) {
         return NULL;
     }
     ptrdiff_t p = 0;
-    cstr line = next_line(&raw);
     line += strlen("HEADER: ");
     int count = 0;
     p = parse_i(line, &count);
@@ -343,50 +380,6 @@ ending:;;
     return NULL;
 }
 
-bool print_adat(const Adat *adat, FILE *out) {
-    if (!adat)
-        return false;
-    if (check_sum(adat) != adat->checksum) { // only for debug
-        fputs("checked 'checksum' BUT it does Not match\n", stdout);
-        return false;
-    }
-    // HEADER: <blokkok_szama>;CS:<kiszámított_checksum>
-    fprintf(out, "HEADER: "FMT_int";CS:"FMT_uint"\n", adat->blokkok_szama, adat->checksum);
-    arr_foreach(RleBlokk, var, adat->blokkok, adat->blokkok_szama) {
-        // <karakter_ascii_kodja>;<darabszam>
-        // uint so parsing is easier (no negatives)
-        //  - 2 step convert, so minus stays "real" data, not a giant 32bit num
-        fprintf(out, FMT_uint";"FMT_int"\n", (uint)(uchar)var.karakter, var.darabszam);
-    }
-    return true;
-}
-long check_sum(const Adat *adat) {
-    if (!adat) return -1;
-    RleBlokk *arr = adat->blokkok, *end = arr + adat->blokkok_szama, b;
-    if (!arr) return -1;
-    long cs = 0;
-    while (arr != end) {
-        b = *arr;
-        cs *= 31;
-        cs += (unsigned int)b.karakter + (unsigned int)b.darabszam;
-        cs %= 1000000007;
-        arr++;
-    }
-    return (uint)cs;
-}
-
-size_t length(const Adat* adat) {
-    if (!adat) return 0;
-    RleBlokk *arr = adat->blokkok, *end = arr + adat->blokkok_szama, b;
-    if (!arr) return 0;
-    size_t len = 0;
-    while (arr != end) {
-        b = *arr;
-        len += (size_t)b.darabszam;
-        arr++;
-    }
-    return len;
-}
 char *kitomorit(const Adat* adat) {
     if (!adat) return NULL;
     size_t len = length(adat);

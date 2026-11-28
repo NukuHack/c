@@ -40,7 +40,6 @@ run_files() {
     if [[ "$bui" == "cbuild"  ]]; then
         out=" -- $inp"
     fi
-    $bui macro.c my_utils.c my_io.c $files $flags -Dmacro_main='main' $out
     $bui my_utils.c $files $flags -Dmy_main='main' $out
     $bui my_io.c my_utils.c $files $flags -Darr_main='main' $out
     $bui logging.c my_utils.c $files $flags -Dlog_main='main' $out

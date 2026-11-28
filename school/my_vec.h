@@ -165,6 +165,7 @@ struct Vec {
 // contains
 // head & tail
 
+#if ZERO
 
 // "fail fast" file read, ony files since stdin is a "pipe"
 //   - since seeking is not nossible in "pipes"
@@ -205,6 +206,7 @@ char *read_file(const char *path, size_t *out_len) {
     if (out_len) *out_len = total;
     return buf;
 }
+#endif
 
 #endif /* MY_VEC_H */
 
