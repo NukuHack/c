@@ -12,6 +12,10 @@ typedef struct TomoritettAdat {
 } TomoritettAdat;
 #define Adat TomoritettAdat /* define, not typedef, so no conflict */
 
+
+// "Olvasható, átlátható forráskód!" - how should I do that ?
+// ...
+
 TomoritettAdat *tomorit(const char* nyers_szoveg);
 char* kitomorit(const TomoritettAdat* adat);
 Adat *parse(str raw);
@@ -35,10 +39,9 @@ void print_header(const Adat *adat) {
 }
 
 str read_from(const char *arg, bool decomp) {
-    if (!arg) return NULL;
     str var = NULL;
     size_t len = 0;
-    if (Strcmp(arg, ==, "")) {
+    if (!arg) {
         var = inps();
         if (!var) {
             perror("inp str");
@@ -46,7 +49,7 @@ str read_from(const char *arg, bool decomp) {
         }
         len = strlen(var);
     } else {
-        FILE *fp = fopen(arg, "r");
+        FILE *fp = fopen(arg, "rb"); // b so stupid windows won't complain
         if (!fp) {
             perror("file open");
             return NULL;
@@ -106,12 +109,10 @@ bool print_wrap(const Adat *adat, FILE *out, bool comp) {
     }
     return true;
 }
-bool write_to(const char *arg, const Adat *adat, bool comp) {
-    if (!arg) return false;
+bool write_to(cstr arg, const Adat *adat, bool comp) {
     bool ret = false;
     errno = 0;
-
-    if (Strcmp(arg, ==, "")) {
+    if (!arg) {
         ret = print_wrap(adat, stdout, comp);
         goto ending;
     }
@@ -137,7 +138,84 @@ ending:;;
     return ret;
 }
 
-int main(void) {
+int main(int argc, cstr *argv) {
+    bool ret = 1;
+    goto body;
+memch:;
+#if defined(MEMCHECK)
+    check_mem_freed(); // mem leak check
+#endif
+    return ret;
+body:;
+/*
+5. részfeladat: Main és statisztika
+A program a parancssori argumentumként beolvasott fájlt
+  olvassa be
+  tömörítse
+  írja ki fájlba
+    Mentés : <eredeti_fajlnev>.archive
+  olvassa vissza a tömörített állományt
+  ellenőrizze az adatintegritást majd
+  végezze el a kitömörítést
+
+  Az így kitömörített tartalmat vesse össze a kiindulási állapottal - elvárás, hogy megegyezzenek!
+  A program számítsa ki és írja ki a tömörítési rátát százalékban: (Tömörített fájl mérete / Eredeti fájl mérete) * 100.
+  A program végén 0 bájt memóriaszivárgás maradhat. Minden lefoglalt struktúrát, belső tömböt és stringet fel kell szabadítani.
+*/
+    cstr arg = *shift_args(&argc, &argv);
+    if (!argc) {
+        fprintf(stdout, "Usage %s <input-file>\n", arg);
+        goto memch;
+    }
+    arg = *shift_args(&argc, &argv); // file as arg input
+
+    str txt = read_from(arg, false); // read-in
+    if (!txt)
+        goto memch;
+
+    Adat *adat = tomorit(txt);
+    size_t og_len = strlen(txt); // save for later "compression rate"
+    if (!adat) {
+        destroy(txt);
+        fputs("could not compress\n", stderr);
+        goto memch;
+    }
+    str archive = change_ext(arg, ".archive"); // archive
+    puts(archive);
+    ret = write_to(archive, adat, true); // write it out, with compression
+    destroy(adat->blokkok);
+    destroy(adat);
+    if (!ret) {
+        destroy(txt);
+        destroy(archive);
+        fputs("could not write\n", stderr);
+        goto memch;
+    }
+    size_t file_len = file_length(archive);
+    str txt2 = read_from(archive, true); // read it in, if bad fail underneath
+    destroy(archive);
+    if (!txt2) {
+        destroy(txt);
+        fputs("could not read back\n", stderr);
+        goto memch;
+    }
+    bool eq = Strcmp(txt2, ==, txt);
+    double rate = (double)file_len / (double)og_len * 100;
+    destroy(txt2);
+    destroy(txt);
+    
+    if (eq) {
+        printf("The original ("FMT_size_t"b), and the compressed ("FMT_size_t
+                "b) data match, compressed size : '%.2lf%%'\n", og_len, file_len, rate);
+    } else {
+        printf("BUG the original ("FMT_size_t"b), and the compressed ("FMT_size_t
+                "b) data Doesn't match, compressed size : '%.2lf%%'\n", og_len, file_len, rate);
+    }
+
+    goto memch;
+}
+
+int test_main(void) {
     bool ret = 1;
     goto body;
 memch:;
@@ -147,7 +225,6 @@ memch:;
     return ret;
 body:;
     str inp = inps_s("Input file (default stdin): ");
-    if (!inp) inp = "";
     bool decomp = confirm("encoded? [y/n]: ");
     str txt = read_from(inp, decomp);
     destroy(inp);
@@ -158,13 +235,12 @@ body:;
     Adat *adat = tomorit(txt);
     destroy(txt);
     if (!adat) {
-        fputs("could not compress", stderr);
+        fputs("could not compress\n", stderr);
         goto memch;
     }
     print_header(adat);
 
     str out = inps_s("Output file: ");
-    if (!out) out = "";
     bool comp = confirm("compress? [y/n]: ");
     ret = write_to(out, adat, comp);
     destroy(out);
@@ -199,7 +275,7 @@ cstr next_line(str *text) {
 Adat *parse(str raw) {
     size_t len = 0;
     if (!raw || !(len = strlen(raw))) {
-        fputs("no input", stderr);
+        fputs("no input\n", stderr);
         return NULL;
     }
     Adat *adat = New_c(Adat, 1);
@@ -215,9 +291,9 @@ Adat *parse(str raw) {
     advance(line, p);
     line += strlen(";CS:");
     uint t_check = 0;
-    p = parse_u(line, &t_check);      // i don't have a long parser ... yet 
+    p = parse_u(line, &t_check); // i don't have a long parser ... yet 
     advance(line, p);
-    long check = (long)t_check;   // TODO : parse long
+    long check = (long)t_check; // TODO : parse long
     
     RleBlokk b = {0}, *arr = New_c(RleBlokk, (size_t)count);
     if (!arr) {
@@ -226,25 +302,32 @@ Adat *parse(str raw) {
         return NULL;
     }
     adat->blokkok = arr;
-    size_t cap = (size_t)count;
-
     while ((line = next_line(&raw))) {
         if (*line == '\0') continue;
+        if (arr - adat->blokkok >= count) {
+            fprintf(stderr, "too many blocks (expected %d)\n", count);
+            goto ending;
+        }
         int tmpc = 0; uint tmpu = 0;
         p = parse_i(line, &tmpc);
         advance(line, p);
-        b.karakter = (char)tmpc;
-        line++;
+        if (tmpc < 0 || tmpc > UCHAR_MAX) {
+            fputs("bad char code\n", stderr);
+            goto ending;
+        }
+        b.karakter = (char)(uchar)tmpc;
+        line++; // the middle ';'
         p = parse_u(line, &tmpu);
         advance(line, p);
         b.darabszam = (int)tmpu;
-        if (!append_blokk(adat, &cap, b))
-            goto ending;
+        *arr = b;
+        arr++;
     }
+    adat->blokkok_szama = (int)(arr - adat->blokkok);
 
     long cs = check_sum(adat);
     if (cs < 0) {
-        fputs("adat, checksum", stderr);
+        fputs("adat, checksum\n", stderr);
         goto ending;
     } else if (cs != check) {
         fprintf(stderr, "adat, checksum edited (og: "FMT_long", new: "FMT_long"), aborting!!\n", cs, check);
@@ -264,14 +347,16 @@ bool print_adat(const Adat *adat, FILE *out) {
     if (!adat)
         return false;
     if (check_sum(adat) != adat->checksum) { // only for debug
-        puts("checked 'checksum' BUT it does Not match");
+        fputs("checked 'checksum' BUT it does Not match\n", stdout);
         return false;
     }
     // HEADER: <blokkok_szama>;CS:<kiszámított_checksum>
     fprintf(out, "HEADER: "FMT_int";CS:"FMT_uint"\n", adat->blokkok_szama, adat->checksum);
     arr_foreach(RleBlokk, var, adat->blokkok, adat->blokkok_szama) {
         // <karakter_ascii_kodja>;<darabszam>
-        fprintf(out, "%3d;"FMT_int"\n", (uchar)var.karakter, var.darabszam); // uchar so parsing is easier
+        // uint so parsing is easier (no negatives)
+        //  - 2 step convert, so minus stays "real" data, not a giant 32bit num
+        fprintf(out, FMT_uint";"FMT_int"\n", (uint)(uchar)var.karakter, var.darabszam);
     }
     return true;
 }
@@ -334,7 +419,7 @@ bool append_blokk(Adat *adat, size_t *cap, RleBlokk b) {
 Adat *tomorit(const char* txt) {
     size_t len = 0;
     if (!txt || !(len = strlen(txt))) {
-        fputs("no input", stderr);
+        fputs("no input\n", stderr);
         return NULL;
     }
     Adat *adat = New_c(Adat, 1);
@@ -363,7 +448,7 @@ Adat *tomorit(const char* txt) {
 
     long cs = check_sum(adat);
     if (cs < 0) {
-        fputs("adat, checksum", stderr);
+        fputs("adat, checksum\n", stderr);
         goto ending;
     }
 

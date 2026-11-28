@@ -12,9 +12,9 @@
 #  include <sys/ioctl.h>
 #endif
 
-int my_main(int argc, char **argv) {
+int my_main(int argc, cstr *argv) {
     while(1) {
-        char **arg = shift_args(&argc, &argv);
+        cstr *arg = shift_args(&argc, &argv);
         if (arg)
             puts(*arg);
         else
@@ -98,10 +98,10 @@ void slep(double millis) {
 #endif
 }
 
-char **shift_args(int *argc, char ***argv) {
+cstr *shift_args(int *argc, cstr **argv) {
     if (!argc || !argv || *argc <= 0)
         return NULL;
-    char **arg = *argv;
+    cstr *arg = *argv;
 
     // Move argv pointer forward by one element (one char*)
     argv[0]++;
@@ -110,7 +110,7 @@ char **shift_args(int *argc, char ***argv) {
 }
 
 // ptr to first in alphab. ord.
-char *alphabetic(char *a, char *b) {
+cstr alphabetic(cstr a, cstr b) {
     int r = 0;
     if (!a || !b || a == b || (r = strcmp(a, b)) == 0)
         return NULL;
@@ -118,27 +118,27 @@ char *alphabetic(char *a, char *b) {
     return (r > 0) ? b : a;
 }
 
-int count_words(const char *str, const char *sep) {
-    if (!str || !*str || !sep || !*sep ) return 0;
-    size_t initial = strspn(str, sep);
+int count_words(cstr txt, cstr sep) {
+    if (!txt || !*txt || !sep || !*sep ) return 0;
+    size_t initial = strspn(txt, sep);
     if (initial > 0)
-        str += initial; // if first char is a separator skip them
+        txt += initial; // if first char is a separator skip them
     int cnt = 0;
-    while(str && *str) {
-        str = strpbrk(str, sep); // find separator
+    while(txt && *txt) {
+        txt = strpbrk(txt, sep); // find separator
           // string-span would only skip one char
           // we also skip multiple of the separators if present
           // like "apple    tree" is still 2 words
-        if(str) str += strspn(str, sep); // skip separator
+        if(txt) txt += strspn(txt, sep); // skip separator
         ++cnt; // increment word count
     }
     return cnt;
 }
 
-void strrep(char *str, int len, char old, char upd) {
+void strrep(str txt, int len, char old, char upd) {
     for (--len; len >= 0; len--)
-        if (str[len] == old)
-            str[len] = upd;
+        if (txt[len] == old)
+            txt[len] = upd;
 }
 
 // Array_Operations :
@@ -196,7 +196,7 @@ void arr_qsort(int *arr, size_t len) {
 
 
 
-const char *temp_dir(void) {
+cstr temp_dir(void) {
 #if defined(WIN)
     /* GetTempPathA requires a writable buffer; use a static one.
        NOTE: not thread-safe, and the returned pointer is only valid until the next call. */
@@ -206,7 +206,7 @@ const char *temp_dir(void) {
         return ".";
     return buf;
 #else
-    const char *dir = NULL;
+    cstr dir = NULL;
     dir = getenv("TMPDIR");
     if (!dir) dir = getenv("TMP");
     if (!dir) dir = getenv("TEMP");
@@ -231,7 +231,7 @@ double bench_cpu_now(void) {
     return (double)c / (double)CLOCKS_PER_SEC;
 }
 
-bool file_exist(const char *name) {
+bool file_exist(cstr name) {
     FILE *file = fopen(name, "r"); // read does not create
     if (!file) {
         // could check for errno, or other thing but for now, just return
@@ -243,4 +243,64 @@ bool file_exist(const char *name) {
         // EOF returned, errno set, for now ignore
         return true;
 }
+
+size_t file_length(cstr name) {
+    FILE *f = fopen(name, "rb");
+    goto body;
+  fail:;
+    if (f) fclose(f);
+    perror(name);
+    return 0;
+  body:;
+    if (!f) goto fail;
+    if (fseek(f, 0, SEEK_END) != 0) goto fail;
+    long sz = ftell(f); // reliable only up to i32 MAX
+    if (sz < 0) goto fail;
+    if (fseek(f, 0, SEEK_SET) != 0) goto fail;
+    fclose(f);
+    return (size_t)sz;
+}
+
+str change_ext(cstr path, cstr ext) {
+    if (!path || !ext || Strcmp(path, ==, "")) {
+        return NULL;
+    }
+    if (ext[0] == '.') {
+        ext++;
+    }
+
+    cstr slash = strrchr(path, '/');
+#if defined(WIN)
+    cstr bslash = strrchr(path, '\\');
+    if (bslash && (!slash || bslash > slash)) {
+        slash = bslash;
+    }
+#endif
+
+    cstr base = slash ? slash + 1 : path;
+    if (*base == '\0') {
+        return NULL; /* trailing slash / empty filename */
+    }
+
+    cstr dot = strrchr(base, '.');
+    /* If there is no dot in the basename, or the dot is the first char
+       (e.g., ".gitignore"), treat the entire basename as having no extension. */
+    size_t base_len = (dot && dot > base)
+        ? (size_t)(dot - path) : strlen(path);
+
+    size_t ext_len = strlen(ext);
+    /* Layout: <base> + '.' + <ext> + '\0' */
+    size_t total_len = base_len + 1 + ext_len + 1;
+
+    str new_file = New(char, total_len);
+    if (!new_file) {
+        return NULL;
+    }
+
+    memcpy(new_file, path, base_len);
+    new_file[base_len] = '.';
+    memcpy(new_file + base_len + 1, ext, ext_len + 1);
+    return new_file;
+}
+
 

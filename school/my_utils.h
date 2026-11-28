@@ -27,13 +27,13 @@ double randd(void);
 // random double, bounded; please no NAN in this !!!
 double randd_b(double min, double max);
 /* 2 pointers in alpha order, returns NULL if eq */
-char* alphabetic(char* a, char* b);
+cstr alphabetic(cstr a, cstr b);
 /* count the words (separator take in) */
-int count_words(const char *str, const char *sep);
+int count_words(cstr str, cstr sep);
 /* replace all old to upd */
-void strrep(char *str, int len, char old, char upd);
+void strrep(str txt, int len, char old, char upd);
 /* shift argv, argc and return the shifted out variable */
-char **shift_args(int *argc, char ***argv);
+cstr *shift_args(int *argc, cstr **argv);
 // clean the screen and move to 0,0
 void clear(void);
 // Sleeps for a given number of milliseconds
@@ -44,9 +44,13 @@ int cmp(int a, int b);
 int cmp_int_ptr(const void *a, const void *b);
 
 // temp dir, not thread safe
-const char *temp_dir(void);
+cstr temp_dir(void);
 /* small check */
-bool file_exist(const char *name);
+bool file_exist(cstr name);
+/* change the path/file-s extension to ext */
+str change_ext(cstr path, cstr ext);
+/* get length of a file (in bytes) */
+size_t file_length(cstr name);
 /* ---- CPU time ---- */
 double bench_cpu_now(void);
 
