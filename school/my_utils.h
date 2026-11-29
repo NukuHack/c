@@ -42,6 +42,8 @@ void slep(double millis);
 int cmp(int a, int b);
 // same ^ just with pointers
 int cmp_int_ptr(const void *a, const void *b);
+// check if the entire string is "blank"
+bool is_space(cstr s);
 
 // temp dir, not thread safe
 cstr temp_dir(void);

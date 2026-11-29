@@ -6,7 +6,7 @@
 #undef calloc
 #undef realloc
 
-const char *const units[] = {"B","KB","MB","GB","TB","PB","EB"};
+cstr const units[] = {"B","KB","MB","GB","TB","PB","EB"};
 
 const size_t INVALID = (size_t)-1; // should be 0b1111 ... 111 (all 64 bit)
 void *malloced_pointers[BUF_LEN] = {0};
@@ -145,7 +145,7 @@ void *realloc_my_c_im(void *ptr, size_t size) {
 }
 
 
-char *fmt_num(LLU v, char *buf, size_t buflen) {
+str fmt_num(LLU v, str buf, size_t buflen) {
     int MAX_TIER = ARR_S(units)-1; /* index of the max */
 
     if (!buf || buflen == 0)
@@ -158,22 +158,22 @@ char *fmt_num(LLU v, char *buf, size_t buflen) {
     /* 1. Find tier: d = 1000^tier, the largest power with v / d >= 1.
      *    1000^6 = 1e18 fits in 64 bits, and v/1e18 <= 18, so the loop
      *    can never run past EB. */
-    unsigned long long d = 1ULL;
+    ullong d = 1ULL;
     int tier = 0;
     while (tier < MAX_TIER && v / d >= 1000ULL) { d *= 1000ULL; ++tier; }
 
-    unsigned long long ip  = v / d;             /* integer part, 1..999 */
-    unsigned long long rem = v % d;             /* remainder, < d <= 1e18 */
+    ullong ip  = v / d;             /* integer part, 1..999 */
+    ullong rem = v % d;             /* remainder, < d <= 1e18 */
 
     /* 2. 5 significant digits total. */
     int decimals = 5 - ((ip >= 100) ? 3 : (ip >= 10) ? 2 : 1);
 
     /* 3. Exact long division for the fractional digits.
      *    rem * 10 < 1e19 < 2^64, so it never overflows. */
-    unsigned frac = 0, pow10 = 1;
+    uint frac = 0, pow10 = 1;
     for (int i = 0; i < decimals; ++i) {
         rem *= 10;
-        frac = frac * 10 + (unsigned)(rem / d);
+        frac = frac * 10 + (uint)(rem / d);
         rem %= d;
         pow10 *= 10;
     }

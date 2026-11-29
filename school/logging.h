@@ -65,23 +65,22 @@ typedef enum {
 // Variable length argruements !! so nice
 // format is printed through a std function
 // only colored on stderr by default
-void log_msg(log_lvl lvl, const char *file, int line, const char *fmt, ...);
+void log_msg(log_lvl lvl, cstr file, int line, cstr fmt, ...);
 
 // sets the global level - checked at runtime
 // might remove it in favor of preprocessor
-void log_setglobal(log_lvl _lvl, bool _show_color, bool _show_color_file,
-        bool _show_time, bool _use_file, bool _use_stderr);
+void log_setglobal(log_lvl _lvl, bool _show_color, bool _show_color_file, bool _show_time, bool _use_file, bool _use_stderr);
 void log_setlvl(log_lvl _lvl);
 
 // clears the log file (if exists)
 void log_clear(void);
 
 /* small helpers */
-const char *log_lvlstr(log_lvl lvl);
-const char *log_lvlcol(log_lvl lvl);
+cstr log_lvlstr(log_lvl lvl);
+cstr log_lvlcol(log_lvl lvl);
 
 /* buff len >= 24, otherwise bug, local time :P */
-char *time_now(char *buf, size_t n);
+str time_now(str buf, size_t n);
 
 #endif /* LOGGING_H */ 
 

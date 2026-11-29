@@ -87,6 +87,12 @@
 #  define uint uint
 #endif /* UINT_TYPE */
 
+#if !defined(LDOUBLE_TYPE) && !defined(ldouble)
+#  define LDOUBLE_TYPE
+   typedef long double ldouble; // TODO : change this to a better name
+#  define ldouble ldouble
+#endif /* LDOUBLE_TYPE */
+
 #if !defined(STR_TYPE) && !defined(str)
 #  define STR_TYPE
    // since preprocessor does not like "char*"

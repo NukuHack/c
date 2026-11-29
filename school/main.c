@@ -1,3 +1,6 @@
+// "A kezdeti méret 16 bájt."
+#define BUF_LEN 16
+
 #include "my_utils.h"
 #include "my_io.h"
 
@@ -18,14 +21,14 @@ char* kitomorit(const TomoritettAdat* adat);
 // ...
 
 #define Adat TomoritettAdat /* nicer name */
-Adat *parse(str raw);
+Adat *parse_adat(str raw);
 
 size_t length(const Adat* adat) {
     if (!adat) return 0;
     RleBlokk *arr = adat->blokkok, *end = arr + adat->blokkok_szama, b;
     if (!arr) return 0;
     size_t len = 0;
-    while (arr != end) {
+    while (arr != end) { /* "A függvény számolja ki a szükséges végleges string hosszát" */
         b = *arr;
         len += (size_t)b.darabszam;
         arr++;
@@ -64,8 +67,8 @@ void print_header(const Adat *adat) {
 str read_from(const char *arg, bool decomp) {
     str var = NULL;
     size_t len = 0;
-    if (!arg) {
-        var = inps();
+    if (is_space(arg)) {
+        var = inps_s(NULL);
         if (!var) {
             perror("inp str");
             return NULL;
@@ -74,7 +77,7 @@ str read_from(const char *arg, bool decomp) {
     } else {
         FILE *fp = fopen(arg, "rb"); // b so stupid windows won't complain
         if (!fp) {
-            perror("file open");
+            perror("file open"); // "Ha a fájl nem létezik vagy üres, a program írjon ki hibaüzenetet"
             return NULL;
         }
         size_t cap = 0;
@@ -93,7 +96,7 @@ str read_from(const char *arg, bool decomp) {
         len = (size_t)red;
     }
     if (decomp) {
-        Adat *adat = parse(var);
+        Adat *adat = parse_adat(var);
         destroy(var);
         if (!adat)
             return NULL;
@@ -106,6 +109,7 @@ str read_from(const char *arg, bool decomp) {
         var = raw_txt;
         len = strlen(var);
     }
+    // "A beolvasás végén a memóriát pontosan akkora méretűre kell zsugorítani, amilyen hosszú a szöveg lett (a lezáró \0-t is beleértve)."
     str txt = New(char, len + 1);
     if (!txt) {
         destroy(var);
@@ -146,12 +150,14 @@ bool print_wrap(const Adat *adat, FILE *out, bool comp) {
         perror("write decomp");
         return false;
     }
+    if (txt[len-1] != '\n')
+        putc('\n', out);
     return true;
 }
 bool write_to(cstr arg, const Adat *adat, bool comp) {
     bool ret = false;
     errno = 0;
-    if (!arg) {
+    if (is_space(arg)) {
         ret = print_wrap(adat, stdout, comp);
         goto ending;
     }
@@ -177,7 +183,7 @@ ending:;;
     return ret;
 }
 
-int main(int argc, cstr *argv) {
+int test_main(int argc, cstr *argv) {
     bool ret = 1;
     goto body;
 memch:;
@@ -191,15 +197,10 @@ body:;
 A program a parancssori argumentumként beolvasott fájlt
   olvassa be
   tömörítse
-  írja ki fájlba
-    Mentés : <eredeti_fajlnev>.archive
+  írja ki fájlba : <eredeti_fajlnev>.archive
   olvassa vissza a tömörített állományt
   ellenőrizze az adatintegritást majd
   végezze el a kitömörítést
-
-  Az így kitömörített tartalmat vesse össze a kiindulási állapottal - elvárás, hogy megegyezzenek!
-  A program számítsa ki és írja ki a tömörítési rátát százalékban: (Tömörített fájl mérete / Eredeti fájl mérete) * 100.
-  A program végén 0 bájt memóriaszivárgás maradhat. Minden lefoglalt struktúrát, belső tömböt és stringet fel kell szabadítani.
 */
     cstr arg = *shift_args(&argc, &argv);
     if (!argc) {
@@ -219,7 +220,7 @@ A program a parancssori argumentumként beolvasott fájlt
         fputs("could not compress\n", stderr);
         goto memch;
     }
-    str archive = change_ext(arg, ".archive"); // archive
+    str archive = change_ext(arg, ".archive"); // "Mentés (<eredeti_fajlnev>.archive)"
     ret = write_to(archive, adat, true); // write it out, with compression
     destroy(adat->blokkok);
     destroy(adat);
@@ -253,7 +254,7 @@ A program a parancssori argumentumként beolvasott fájlt
     goto memch;
 }
 
-int test_main(void) {
+int main(void) {
     bool ret = 1;
     goto body;
 memch:;
@@ -299,17 +300,18 @@ cstr next_line(str *text) {
 }
 #define advance(line, p) \
     do { \
-        if (!p) { \
+        ptrdiff_t evaled_ = (ptrdiff_t)(p); \
+        if (!evaled_) { \
             perror("no number data"); \
             goto ending; \
-        } else if (p < 0) { \
+        } else if (evaled_< 0) { \
             perror("bad number data"); \
             goto ending; \
         } else { \
-            line += p; \
+            line += evaled_; \
         } \
     } while (0)
-Adat *parse(str raw) {
+Adat *parse_adat(str raw) {
     size_t len = 0;
     cstr line = NULL;
     if (!raw || !(len = strlen(raw)) || !(line = next_line(&raw))) {
@@ -321,16 +323,12 @@ Adat *parse(str raw) {
         perror("adat, malloc");
         return NULL;
     }
-    ptrdiff_t p = 0;
     line += strlen("HEADER: ");
     int count = 0;
-    p = parse_i(line, &count);
-    advance(line, p);
+    advance(line, parse_i(line, &count));
     line += strlen(";CS:");
-    uint t_check = 0;
-    p = parse_u(line, &t_check); // i don't have a long parser ... yet 
-    advance(line, p);
-    long check = (long)t_check; // TODO : parse long
+    long check = 0;
+    advance(line, parse_l(line, &check));
     
     RleBlokk b = {0}, *arr = New_c(RleBlokk, (size_t)count);
     if (!arr) {
@@ -346,16 +344,14 @@ Adat *parse(str raw) {
             goto ending;
         }
         int tmpc = 0; uint tmpu = 0;
-        p = parse_i(line, &tmpc);
-        advance(line, p);
+        advance(line, parse_i(line, &tmpc));
         if (tmpc < 0 || tmpc > UCHAR_MAX) {
             fputs("bad char code\n", stderr);
             goto ending;
         }
         b.karakter = (char)(uchar)tmpc;
         line++; // the middle ';'
-        p = parse_u(line, &tmpu);
-        advance(line, p);
+        advance(line, parse_u(line, &tmpu));
         b.darabszam = (int)tmpu;
         *arr = b;
         arr++;
@@ -366,7 +362,7 @@ Adat *parse(str raw) {
     if (cs < 0) {
         fputs("adat, checksum\n", stderr);
         goto ending;
-    } else if (cs != check) {
+    } else if (cs != check) { /* "Beolvasáskor a program számolja újra a checksumot a beolvasott blokkokból." */
         fprintf(stderr, "adat, checksum edited (og: "FMT_long", new: "FMT_long"), aborting!!\n", cs, check);
         goto ending;
     }
@@ -380,19 +376,22 @@ ending:;;
     return NULL;
 }
 
-char *kitomorit(const Adat* adat) {
+str kitomorit(const Adat* adat) {
     if (!adat) return NULL;
     size_t len = length(adat);
     if (!len) return NULL;
-    char *txt = New(char, len + 1);
+    str txt = New(char, len + 1);
     if (!txt) return NULL;
 
     RleBlokk *arr = adat->blokkok, *end = arr + adat->blokkok_szama, b;
     if (!arr) return NULL;
     size_t cur = 0;
+    str set = txt;
     while (arr != end) {
         b = *arr;
-        memset(txt + cur, b.karakter, (size_t)b.darabszam);
+        // memset(txt + cur, b.karakter, (size_t)b.darabszam); // nicer version
+        while (b.darabszam-- > 0)
+            *set++ = b.karakter;
         cur += (size_t)b.darabszam;
         arr++;
     }

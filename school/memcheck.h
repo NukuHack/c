@@ -23,7 +23,7 @@ void *calloc_my_c_im(size_t z, size_t s);
 void *realloc_my_c_im(void *ptr, size_t s);
 
 /* format a number */
-char *fmt_num(LLU v, char *buf, size_t buflen);
+str fmt_num(LLU v, str buf, size_t buflen);
 
 #define malloc malloc_my_c_im
 #define free free_my_c_im

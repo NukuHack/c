@@ -141,6 +141,14 @@ void strrep(str txt, int len, char old, char upd) {
             txt[len] = upd;
 }
 
+bool is_space(cstr s) {
+    if (!s || *s == '\0')
+        return true;
+    for (cstr p = (cstr)s; *p != '\0'; ++p)
+        if (!isspace((uchar)*p)) return false;
+    return true;
+}
+
 // Array_Operations :
 
 int arr_max(const int *arr, size_t len) {

@@ -14,9 +14,9 @@
 /* buffer size */
 
 #if defined(LOG_FILE)
-const char *log_file = LOG_FILE;
+cstr log_file = LOG_FILE;
 #else
-char *log_file = NULL;
+str log_file = NULL;
 #endif
 
 log_lvl log_level_global = DEBUG;
@@ -43,10 +43,10 @@ void log_setlvl(log_lvl _lvl) {
 // and use the buffering (or a custom buffer+flush) system to make it better
 int log_main(void) {
 #if !defined(LOG_FILE)
-    const char *file = "/latest.log";
-    const char *tmp = temp_dir();
+    cstr file = "/latest.log";
+    cstr tmp = temp_dir();
     size_t tmp_l = strlen(tmp), file_l = strlen(file);
-    char *path = (char*)malloc((tmp_l + file_l + 1) * sizeof(char));
+    str path = New(char, (tmp_l + file_l + 1));
     if (!path) {
         perror("malloc logfile");
         return 1;
@@ -68,7 +68,7 @@ int log_main(void) {
     log_setlvl(DEBUG);
 
 #if !defined(LOG_FILE)
-    char *p = log_file;
+    str p = log_file;
     log_file = NULL;    // logger must not touch it while/after it is freed
     free(p);
 #endif
@@ -87,10 +87,10 @@ void log_clear(void) {
 }
 
 
-const char *log_clrcol(void) {
+cstr log_clrcol(void) {
     return "\033[0m";
 }
-const char *log_lvlcol(log_lvl lvl) {
+cstr log_lvlcol(log_lvl lvl) {
     switch (lvl) {
         case TRACE: return "\033[32m";
         case DEBUG: return "\033[34m";
@@ -100,7 +100,7 @@ const char *log_lvlcol(log_lvl lvl) {
         default: return log_clrcol();
     }
 }
-const char *log_lvlstr(log_lvl lvl) {
+cstr log_lvlstr(log_lvl lvl) {
     switch (lvl) {
         case TRACE: return "TRACE";
         case DEBUG: return "DEBUG";
@@ -111,7 +111,7 @@ const char *log_lvlstr(log_lvl lvl) {
     }
 }
 
-void log_line(log_lvl lvl, const char *msg) {
+void log_line(log_lvl lvl, cstr msg) {
     if (lvl > log_level_global)
         return;
 
@@ -175,7 +175,7 @@ void log_line(log_lvl lvl, const char *msg) {
     }
 }
 
-void log_msg(log_lvl lvl, const char *file, int line, const char *fmt, ...) {
+void log_msg(log_lvl lvl, cstr file, int line, cstr fmt, ...) {
     char buf[KB]; // KB of buffer, if more needed ... BRUH
     int written = 0;
 
@@ -197,7 +197,7 @@ void log_msg(log_lvl lvl, const char *file, int line, const char *fmt, ...) {
 }
 
 /* Writes "YYYY-MM-DDTHH:MM:SS.mmm" (local time) into buf, needs 24 bytes. "NULL" = err */
-char *time_now(char *buf, size_t n) {
+str time_now(str buf, size_t n) {
     time_t sec; long ms; struct tm tm;
 
 #if defined(WIN) // WIN version
