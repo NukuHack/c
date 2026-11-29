@@ -88,26 +88,24 @@ ptrdiff_t fgetbatch(str *bufptr, size_t *n, FILE *in, bool stpN) {
         errno = EINVAL;
         return -1; // wrong args
     }
-    str p = *bufptr;
     size_t len = 0;
     // we can use the same "realloc - resize"; realloc "NULL" is just a malloc
-    IF_NGROW(char, p, n, len)
+    IF_NGROW(char, *bufptr, n, len)
         return -1; // realloc failed
-    *bufptr = p;
 #if !ZERO
     // simplest version : dynamic mem alloc - handles null input 
     // char-by-char so any extension / refinement is easy to do 
     // os-independent, nothing like "getline" what only works "here and there" 
     while (1) {
         /* need room for next char + the NUL terminator */
-        IF_NGROW(char, p, n, len)
+        IF_NGROW(char, *bufptr, n, len)
             return -1; // realloc failed
 
         int c = fgetc(in);
         if (c == EOF)
           break; /* EOF or error */
 
-        p[len++] = (char)c;
+        (*bufptr)[len++] = (char)c;
         if (c == '\n' && stpN)
             break; /* end of line */
     }
@@ -115,11 +113,11 @@ ptrdiff_t fgetbatch(str *bufptr, size_t *n, FILE *in, bool stpN) {
 #else
     if (!stpN) {
         while (1) {
-            IF_NGROW(char, p, n, len)
+            IF_NGROW(char, *bufptr, n, len)
                 return -1; // realloc failed
 
             /* -1 reserves the NUL slot. fread never writes past it. */
-            size_t got = fread(p + len, 1, *n - len - 1, in);
+            size_t got = fread((*bufptr) + len, 1, *n - len - 1, in);
             if (got == 0)
                 break; /* EOF or error */
             len += got;
@@ -130,29 +128,28 @@ ptrdiff_t fgetbatch(str *bufptr, size_t *n, FILE *in, bool stpN) {
     // so it's easier to just use fgets() since it stops at EOF and newline nicely
     while (1) {
         /* Room for at least 1 char + NUL. */
-        IF_NGROW(char, p, n, len)
+        IF_NGROW(char, *bufptr, n, len)
             return -1; // realloc failed
 
         size_t avail = *n - len;    /* room including NUL */
         int chunk = (avail > (size_t)INT_MAX) ? INT_MAX : (int)avail;
 
-        if (!fgets(p + len, chunk, in))
+        if (!fgets((*bufptr) + len, chunk, in))
             break; /* EOF or error */
 
         /* fgets guarantees a NUL; memchr is bounded, unlike strlen, so no segfault. */
-        str nul = (str)memchr(p + len, '\0', (size_t)chunk);
-        size_t written = (size_t)(nul - (p + len));
+        str nul = (str)memchr((*bufptr) + len, '\0', (size_t)chunk);
+        size_t written = (size_t)(nul - ((*bufptr) + len));
         len += written;
 
-        if (written > 0 && p[len - 1] == '\n')
+        if (written > 0 && (*bufptr)[len - 1] == '\n')
             break; /* got the line */
     }
     goto ending;
 #endif
 ending:;;
-
     /* important by all means, should not remove !! */
-    p[len] = '\0';
+    (*bufptr)[len] = '\0';
 
     /* Not eof, but error */
     // maybe simply just ferror(in) would be fine, but then we would lose the partial input

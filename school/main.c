@@ -144,14 +144,15 @@ bool print_wrap(const Adat *adat, FILE *out, bool comp) {
     if (!txt)
         return false;
     size_t len = strlen(txt);
-    ptrdiff_t wrote = fputbatch(&txt, &len, out, false);
-    destroy(txt);
+    ptrdiff_t wrote = fputbatch((cstr*)&txt, &len, out, false);
     if (wrote <= 0 || len != (size_t)wrote) {
+        destroy(txt);
         perror("write decomp");
         return false;
     }
     if (txt[len-1] != '\n')
         putc('\n', out);
+    destroy(txt);
     return true;
 }
 bool write_to(cstr arg, const Adat *adat, bool comp) {

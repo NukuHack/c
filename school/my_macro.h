@@ -203,8 +203,8 @@ void *resize_buff(void *buf, size_t *cap, size_t size) {
     do { /* inner scope not to expose the rest of the variables */ \
         size_t current_size_ = *(cap); \
         size_t current_count_ = (count); \
-        if (current_size_ < 4u || current_size_ < current_count_ + 3u) { \
-            void *buf_ptr_ = (buf), *p; \
+        void *buf_ptr_ = (buf), *p; \
+        if (!buf_ptr_ || current_size_ < 4u || current_size_ < current_count_ + 3u) { \
             resize_buff(p, buf_ptr_, &current_size_, sizeof(Ty)); \
             if (p) { \
                 (buf) = p; \
