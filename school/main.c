@@ -448,7 +448,8 @@ Adat *tomorit(const char* txt) {
     adat->checksum = (uint)cs; 
     return adat;
 ending:;;
-    destroy(adat->blokkok);
+    if (adat->blokkok)
+        destroy(adat->blokkok);
     destroy(adat);
     return NULL;
 }
