@@ -3,18 +3,18 @@
 
 int input_main(void) {
     int size = inpi_s("inp number [0,100]: ", 0, 100);
-    printf("got: %d\n", size);
+    printf("got: "FMT_int"\n", size);
 
     str txt = inps();
     if (txt)
-        puts(txt);
+        printf("got: "FMT_str"\n", txt);
     destroy(txt);
 
     char c = inpc();
-    printf("got char : %c\n", c);
+    printf("got char : "FMT_char"\n", c);
 
     double d = inpd();
-    printf("double: %.3lf\n", d);
+    printf("double: "FMT_double"\n", d);
 
     return 0;
 }
@@ -188,28 +188,6 @@ ptrdiff_t fputbatch(cstr *bufptr, size_t *n, FILE *out, bool stpN) {
 }
 
 
-int inpi(void) {
-    return inpi_s("input an int: ", -10000, 10000);
-}
-uint inpu(void) {
-    return inpu_s("input an unsigned: ", 0, 10000);
-}
-double inpd(void) {
-    return inpd_s("input a double: ", -10000, 10000);
-}
-char inpc(void) {
-    return inpc_s("input an alphabetic char: ", (predicate*)isalpha);
-}int y_or_n(int c) {
-    int ch = tolower(c);
-    return ch == 'y' || ch == 'n';
-}
-bool confirm(cstr text) {
-    return tolower(inpc_s(text, y_or_n)) == 'y';
-}
-str inps(void) {
-    return inps_s("input a line: \n");
-}
-
 /* re-try inputs and easy use */
 
 /* Beautiful !!*/
@@ -228,42 +206,36 @@ do { ty mi_ = (min); ty ma_ = (max);   \
         }                              \
         if (val >= mi_ && val <= ma_)  \
             return val;                \
-        printf("input a number in ["   \
-            SWITCH_FMT(ty) ","         \
-            SWITCH_FMT(ty) "]\n",      \
-            mi_, ma_);                 \
+        printf("input a number in ["SWITCH_FMT(ty)","SWITCH_FMT(ty)"]\n",mi_,ma_); \
     }                                  \
 } while (0)
 
-int inpi_s(cstr prompt, int min, int max) {
-    INP_NUM_RET(int, prompt, min, max);
+#define DEFINE_INP_NUM_S(suffix, ty) \
+ty inp##suffix##_s(cstr prompt, ty min, ty max) { \
+    INP_NUM_RET(ty, prompt, min, max); \
 }
-uint inpu_s(cstr prompt, uint min, uint max) {
-    INP_NUM_RET(uint, prompt, min, max);
-}
-double inpd_s(cstr prompt, double min, double max) {
-    INP_NUM_RET(double, prompt, min, max);
-}
-long inpl_s(cstr prompt, long min, long max) {
-    INP_NUM_RET(long, prompt, min, max);
-}
-
+DEFINE_INP_NUM_S(i, int)
+DEFINE_INP_NUM_S(u, uint)
+DEFINE_INP_NUM_S(d, double)
+DEFINE_INP_NUM_S(l, long)
+// TODO : add more types if needed, but these are enough for now
 
 char inpc_s(cstr prompt, predicate *filter) {
     char val;
     char buf[BUF_LEN];
-read:;
-    if (!read_str(prompt, ARR_L(buf)))
-        goto read;
-    if ((val = *buf) != '\0') {
-        if (buf[1] == '\0' && filter && val >= 0 && filter(val))
+    while (1) {
+        if (!read_str(prompt, ARR_L(buf)))
+            continue;
+        bool ok = false;
+        try_parse_char(buf, &val, ok);
+        if (!ok) {
+            puts(RETRY_TEXT);
+            continue;
+        }
+        if (filter(val))
             return val;
-        else
-            printf("wrong char [not allowed]\n");
-    } else {
-        puts(RETRY_TEXT);
+        printf("wrong char [not allowed]\n");
     }
-    goto read;
 }
 
 str inps_s(cstr prompt) {
@@ -380,6 +352,7 @@ int parse_##type(cstr text, type *num) {                  \
     return len;                                               \
 }
 // ... Macro expansion ............
+// TODO : smaller types like short, char, etc.
 DEFINE_PARSE_SIGNED(int, INT_MIN, INT_MAX)
 DEFINE_PARSE_SIGNED(long, LONG_MIN, LONG_MAX)
 DEFINE_PARSE_SIGNED(llong, LLONG_MIN, LLONG_MAX)

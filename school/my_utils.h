@@ -26,6 +26,8 @@ int randi(void);
 double randd(void);
 // random double, bounded; please no NAN in this !!!
 double randd_b(double min, double max);
+/* true if c is [yYnN] */
+int y_or_n(int c);
 /* 2 pointers in alpha order, returns NULL if eq */
 cstr alphabetic(cstr a, cstr b);
 /* count the words (separator take in) */
@@ -44,6 +46,8 @@ int cmp(int a, int b);
 int cmp_int_ptr(const void *a, const void *b);
 // check if the entire string is "blank"
 bool is_space(cstr s);
+/* ---- CPU time ---- */
+double bench_cpu_now(void);
 
 // temp dir, not thread safe
 cstr temp_dir(void);
@@ -53,8 +57,12 @@ bool file_exist(cstr name);
 str change_ext(cstr path, cstr ext);
 /* get length of a file (in bytes) */
 size_t file_length(cstr name);
-/* ---- CPU time ---- */
-double bench_cpu_now(void);
+/* Store the parent directory of `path` into `out`.
+ * If `path` is a filesystem root ("/ " or "C:\ "), it is used as-is
+ */
+void parent_dir(cstr path, str out, size_t outsz);
+/* return the pointer to the file (or '\0' in the same string) */
+cstr file_name(cstr path);
 
 // Merged Array_Operations into this
 

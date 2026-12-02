@@ -21,7 +21,10 @@
 #  define __STDC_WANT_LIB_EXT1__ 1 // this adds "safe" methods from std
 #endif
 
-#define _POSIX_C_SOURCE 200809L
+#if ZERO
+#  define _POSIX_C_SOURCE 200809L
+#endif
+
 /* "import std::*;" */
 #include <stdio.h> // io
 #include <stdbool.h> // bool
@@ -145,23 +148,6 @@ extern const char *const units[]; // in code
  * "cap" is the current capacity, by default it doubles
  * "NULL" = failed, anything else is a prt caller must free
  */
-#if ZERO // original function, before macro
-void *resize_buff(void *buf, size_t *cap, size_t size) {
-    if (!cap || size == 0 || size > GB || *cap > GB) {
-        errno = EINVAL;
-        return NULL;
-    }
-    size_t new_cap = *cap ? *cap * 2 : BUF_LEN;
-    if (*cap * size > SIZE_MAX >> 1) {
-        errno = ENOMEM;
-        return NULL;
-    }
-    void *p = realloc(buf, new_cap * size);
-    if (!p) return NULL;
-    *cap = new_cap;
-    return p;
-}
-#endif
 #define resize_buff(out, buf, cap, size) \
     do { \
         size_t *cap_p = (cap),  cap_,  size_, new_cap; \
@@ -192,9 +178,7 @@ void *resize_buff(void *buf, size_t *cap, size_t size) {
             (buf) = ptr; \
             *(cap) = temp_cap_; \
             (out_ok_) = true; \
-        } else { \
-            (out_ok_) = false; \
-        } \
+        } else (out_ok_) = false; \
     } while (0)
 
 // a proper name for this would be "if resizing the array failed"
@@ -211,9 +195,7 @@ void *resize_buff(void *buf, size_t *cap, size_t size) {
                 *(cap) = current_size_; \
                 tested_bool_at_grow_ = false; \
             } \
-        } else { \
-            tested_bool_at_grow_ = false; \
-        } \
+        } else tested_bool_at_grow_ = false; \
     } while (0); \
     if (!tested_bool_at_grow_) {} else /* so after the macro we can do out custom handling */
 
@@ -280,11 +262,8 @@ void *resize_buff(void *buf, size_t *cap, size_t size) {
 #define printP(ty, ptr) \
     do { \
         ty *ptr_ = (ptr); \
-        if (!ptr_) { \
-            perror("expected \""#ty"\" ptr, got Null"); \
-        } else { \
-            printF(ty, *ptr_); \
-        } \
+        if (!ptr_) fprintf(stderr, "expected \""#ty"\" ptr, got Null\n"); \
+        else printF(ty, *ptr_); \
     } while (0)
 
 
@@ -335,8 +314,7 @@ void *resize_buff(void *buf, size_t *cap, size_t size) {
         arr_foreach(ty, var, (arr), len_) { \
             if (arr_for_i != len_-1) \
                 printf(fmt ", ", var); \
-            else \
-                printf(fmt, var); \
+            else printf(fmt, var); \
         } \
         puts("]"); \
     } while (0)

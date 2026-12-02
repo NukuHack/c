@@ -36,36 +36,41 @@ ptrdiff_t fgetstack(str *bufptr, size_t *n, FILE *in);
 ptrdiff_t fputbatch(cstr *bufptr, size_t *n, FILE *out, bool stpN);
 // put stack is not needed, since we can write from stack witht the same buffer
 
-/* "high-level" input functins */
-// the default behaviour of these wrappers are just to get a single line from stdin 
-// output to stdout if incorrect, and re-try 
-
-// used for char, allows stuff that returns "true"
-typedef int (predicate)(int);
 /* trim extra \n and \r */
 void trim_n(str buf, size_t *bufs);
 
+/* "high-level" input functions */
+#define DECLARE_INP_NUM_S(suffix, ty) ty inp##suffix##_s(cstr prompt, ty min, ty max);
+
+DECLARE_INP_NUM_S(i, int)
+DECLARE_INP_NUM_S(u, uint)
+DECLARE_INP_NUM_S(d, double)
+DECLARE_INP_NUM_S(l, long)
+
 // Num inputs have a min-max of 10K, reason being ... nothing
 // usually we take in that kind of numbers, over 10k the caller should be explicit
-int inpi(void);
-uint inpu(void);
-double inpd(void);
-char inpc(void); // only accepts alphabetic chars
-// bounded versions 
-int inpi_s(cstr text, int min, int max);
-uint inpu_s(cstr text, uint min, uint max);
-double inpd_s(cstr text, double min, double max);
+#define inpi() inpi_s("input an int: ", -10000, 10000)
+#define inpu() inpu_s("input an unsigned: ", 0, 10000)
+#define inpd() inpd_s("input a double: ", -10000, 10000)
+#define inpl() inpl_s("input a long: ", -10000, 10000)
+
+// used for char
+typedef int (predicate)(int);
+/* char input, allows predicate that returns "true" */
 char inpc_s(cstr text, predicate *filter);
-bool confirm(cstr text); // returns true on 'y' || 'Y', retry onanything not 'n' || 'N'
+
+#define inpc() inpc_s("input an alphabetic char: ", (predicate*)isalpha)
+// returns true on 'y' || 'Y', retry on anything not 'n' || 'N'
+#define confirm(text) (tolower(inpc_s(text, y_or_n)) == 'y')
 
 // string stuff - MALLOCS must free it after use 
-// read_str does not malloc, it uses the input buffer 
 // all consumes any extra from stdin, No re-try
 // on fail it return "NULL" (ofc no mem loss)
-char *inps(void);
+#define inps() inps_s("input a line: \n")
 // TODO : max length for this
-char *inps_s(cstr text);
-char *read_str(cstr msg, str buf, size_t bufs);
+str inps_s(cstr text);
+// read_str does not malloc, it uses the input buffer 
+str read_str(cstr msg, str buf, size_t bufs);
 
 /* parse from string, return the consumed chars */
 #define DEFINE_PARSE(ty) int parse_##ty(cstr text, ty* num);
@@ -92,15 +97,30 @@ DEFINE_PARSE(ldouble)
 #define parse_d parse_double
 #define parse_ld parse_ldouble
 
+#define try_parse_char(txt, val, ret) \
+    do { \
+        str txt_ = (txt); \
+        char *val_ = (val); \
+        size_t len = strlen(txt_); \
+        if (len != 1) { \
+            (ret) = false; \
+            break; \
+        } \
+        *val_ = txt_[0]; \
+        (ret) = true; \
+    } while(0)
+
 /* small generic helpers for parse */
 
 #define parse_num(ty, text, num) parse_##ty(text, num)
+
 #define try_parse(ty, txt, num, ret) \
     do { \
         str text = (txt); \
         ty *num_ = (num); \
         size_t len = strlen(text); \
-        (ret) = len != 0 && len == (size_t)parse_##ty(text, num_); \
+        int ret_ = parse_##ty(text, num_); \
+        (ret) = ret_ > 0 && len == (size_t)ret_; \
     } while(0)
 
 #endif /* MY_IO_H */

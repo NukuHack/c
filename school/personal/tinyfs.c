@@ -141,7 +141,7 @@ bool tf_readdir(tf_dir *d, struct tf_dirent *ent) {
             ent->is_link = 1; return true;
         }
         if (de->d_type != DT_UNKNOWN) return true;   /* fifo, sock, ... : all 0 */
-#endif
+#else
         /* Fallback: DT_UNKNOWN or no d_type (e.g. some network FS) */
         struct stat st;
         char full[TF_PATH_MAX];
@@ -152,6 +152,7 @@ bool tf_readdir(tf_dir *d, struct tf_dirent *ent) {
             else if (S_ISLNK(st.st_mode)) ent->is_link = 1;
         }
         return true;
+#endif
     }
 }
 
@@ -164,42 +165,3 @@ void tf_closedir(tf_dir *d) {
 
 #endif
 
-
-void parent_dir(const char *path, char *out, size_t outsz) {
-    size_t n = strlen(path);
-    /* drop trailing separators, but keep a lone root "/" or "C:\" */
-    while (n > 1 && (path[n-1] == '/' || path[n-1] == '\\')) n--;
-
-#if defined(_WIN32)
-    /* drive root: "C:" or "C:\" — nothing above it */
-    if (n == 2 && path[1] == ':') {
-        snprintf(out, outsz, "%c:\\", path[0]);
-        return;
-    }
-    /* back up to the last separator */
-    while (n > 0 && path[n-1] != '/' && path[n-1] != '\\') n--;
-    /* drop the separator itself, but keep drive root "C:\" */
-    while (n > 1 && (path[n-1] == '/' || path[n-1] == '\\')) n--;
-    if (n == 2 && path[1] == ':') n = 3;   /* keep "C:\" */
-    if (n == 0) {                          /* relative, no separator */
-        snprintf(out, outsz, ".");
-        return;
-    }
-    snprintf(out, outsz, "%.*s", (int)n, path);
-#else
-    /* POSIX root */
-    if (n == 1 && path[0] == '/') {
-        snprintf(out, outsz, "/");
-        return;
-    }
-    /* back up to the last separator */
-    while (n > 0 && path[n-1] != '/') n--;
-    /* drop the separator itself, but keep root "/" */
-    while (n > 1 && path[n-1] == '/') n--;
-    if (n == 0) {                          /* relative, no separator */
-        snprintf(out, outsz, ".");
-        return;
-    }
-    snprintf(out, outsz, "%.*s", (int)n, path);
-#endif
-}

@@ -36,6 +36,10 @@ int arr_main(void) {
     return 0;
 }
 
+int y_or_n(int c) {
+    int ch = tolower(c);
+    return ch == 'y' || ch == 'n';
+}
 
 static bool seeded = false;
 void ensure_seed(void) {
@@ -199,34 +203,6 @@ void arr_qsort(int *arr, size_t len) {
 }
 
 
-
-// File and other testing stuff
-
-
-
-cstr temp_dir(void) {
-#if defined(WIN)
-    /* GetTempPathA requires a writable buffer; use a static one.
-       NOTE: not thread-safe, and the returned pointer is only valid until the next call. */
-    static char buf[MAX_PATH];
-    DWORD len = GetTempPathA(MAX_PATH, buf);
-    if (len == 0 || len >= MAX_PATH)
-        return ".";
-    return buf;
-#else
-    cstr dir = NULL;
-    dir = getenv("TMPDIR");
-    if (!dir) dir = getenv("TMP");
-    if (!dir) dir = getenv("TEMP");
-#if defined(P_tmpdir)
-    if (!dir) dir = P_tmpdir;
-#else
-    if (!dir) dir = "/tmp";
-#endif
-    return dir;
-#endif
-}
-
 /* cpu time, in sec */
 double bench_cpu_now(void) {
     // some systems define clock_t as 32bit and CLOCKS_PER_SEC as 1mill
@@ -239,76 +215,164 @@ double bench_cpu_now(void) {
     return (double)c / (double)CLOCKS_PER_SEC;
 }
 
+// File stuff
+
+
+bool is_sep(char c) {
+    return c == '/' || c == '\\';
+}
+
+cstr temp_dir(void) {
+#if defined(WIN)
+    /* Not thread-safe; returned pointer is overwritten on the next call. */
+    static char buf[MAX_PATH];
+    DWORD len = GetTempPathA(MAX_PATH, buf);
+    if (len == 0 || len >= MAX_PATH) {
+        return ".";
+    }
+    return buf;
+#else
+    cstr dir = getenv("TMPDIR");
+    if (!dir || *dir == '\0') dir = getenv("TMP");
+    if (!dir || *dir == '\0') dir = getenv("TEMP");
+#if defined(P_tmpdir)
+    if (!dir || *dir == '\0') dir = P_tmpdir;
+#endif
+    if (!dir || *dir == '\0') dir = "/tmp";
+    return dir;
+#endif
+}
+
 bool file_exist(cstr name) {
+    if (!name || *name == '\0') {
+        return false;
+    }
     FILE *file = fopen(name, "r"); // read does not create
     if (!file) {
         // could check for errno, or other thing but for now, just return
         return false;
     }
-    if(fclose(file) == 0)
+    if(!fclose(file))
         return true;
     else
         // EOF returned, errno set, for now ignore
         return true;
 }
 
-size_t file_length(cstr name) {
-    FILE *f = fopen(name, "rb");
-    goto body;
-  fail:;
-    if (f) fclose(f);
-    perror(name);
-    return 0;
-  body:;
-    if (!f) goto fail;
-    if (fseek(f, 0, SEEK_END) != 0) goto fail;
-    long sz = ftell(f); // reliable only up to i32 MAX
-    if (sz < 0) goto fail;
-    if (fseek(f, 0, SEEK_SET) != 0) goto fail;
-    fclose(f);
-    return (size_t)sz;
-}
 
+size_t file_length(cstr name) {
+    if (!name || *name == '\0') {
+        return 0;
+    }
+    FILE *f = fopen(name, "rb");
+    if (!f) {
+        perror(name);
+        return 0;
+    }
+
+    size_t len = 0;
+    if (fseek(f, 0, SEEK_END) != 0) goto cleanup;
+    long sz = ftell(f); /* limited to LONG_MAX and seekable streams */
+    if (sz < 0) goto cleanup;
+    if (fseek(f, 0, SEEK_SET) != 0) goto cleanup;
+    len = (size_t)sz;
+
+cleanup:
+    if (ferror(f)) {
+        perror(name);
+        len = 0;
+    }
+    fclose(f);
+    return len;
+}
 str change_ext(cstr path, cstr ext) {
-    if (!path || !ext || Strcmp(path, ==, "")) {
+    if (!path || !ext || *path == '\0') {
         return NULL;
     }
-    if (ext[0] == '.') {
+    if (*ext == '.') {
         ext++;
     }
 
-    cstr slash = strrchr(path, '/');
-#if defined(WIN)
-    cstr bslash = strrchr(path, '\\');
-    if (bslash && (!slash || bslash > slash)) {
-        slash = bslash;
+    cstr sep = NULL;
+    for (cstr p = path; *p != '\0'; p++) {
+        if (is_sep(*p)) {
+            sep = p;
+        }
     }
-#endif
 
-    cstr base = slash ? slash + 1 : path;
+    cstr base = sep ? sep + 1 : path;
     if (*base == '\0') {
-        return NULL; /* trailing slash / empty filename */
+        return NULL; /* trailing separator / no file name */
     }
 
     cstr dot = strrchr(base, '.');
-    /* If there is no dot in the basename, or the dot is the first char
-       (e.g., ".gitignore"), treat the entire basename as having no extension. */
-    size_t base_len = (dot && dot > base)
-        ? (size_t)(dot - path) : strlen(path);
+    /* Ignore leading dot in filenames like ".gitignore" */
+    size_t stem_len = (dot && dot > base)
+        ? (size_t)(dot - path)
+        : strlen(path);
 
     size_t ext_len = strlen(ext);
-    /* Layout: <base> + '.' + <ext> + '\0' */
-    size_t total_len = base_len + 1 + ext_len + 1;
+    /* Layout: <stem> + '.' + <ext> + '\0' */
+    size_t total_len = stem_len + 1 + ext_len + 1;
 
     str new_file = New(char, total_len);
     if (!new_file) {
         return NULL;
     }
 
-    memcpy(new_file, path, base_len);
-    new_file[base_len] = '.';
-    memcpy(new_file + base_len + 1, ext, ext_len + 1);
+    memcpy(new_file, path, stem_len);
+    new_file[stem_len] = '.';
+    memcpy(new_file + stem_len + 1, ext, ext_len + 1);
     return new_file;
+}
+
+cstr file_name(cstr path) {
+    if (!path) return NULL;
+    cstr last = path;
+    for (cstr p = path; *p != '\0'; p++)
+        if (*p == '/' || *p == '\\')
+            last = p + 1;
+    return last;
+}
+
+void parent_dir(cstr path, str out, size_t outsz) {
+    if (!out || outsz == 0) return;
+    if (!path || *path == '\0') {
+        snprintf(out, outsz, ".");
+        return;
+    }
+    size_t n = strlen(path);
+    /* drop trailing separators, but keep a lone root "/" or "C:\" */
+    while (n > 1 && is_sep(path[n-1])) n--;
+
+#if defined(WIN)
+    /* drive root: "C:" or "C:\" — nothing above it */
+    if (n == 2 && path[1] == ':') {
+        snprintf(out, outsz, "%c:\\", path[0]);
+        return;
+    }
+    /* back up to the last separator */
+    while (n > 0 && !is_sep(path[n - 1])) n--;
+    /* drop the separator itself, but keep drive root "C:\" */
+    while (n > 1 && is_sep(path[n - 1])) n--;
+    if (n == 2 && path[1] == ':')
+        n = 3; /* keep "C:\" */
+#else /* POSIX */
+    if (n == 1 && path[0] == '/') {
+        snprintf(out, outsz, "/");
+        return;
+    }
+    /* back up to the last separator */
+    while (n > 0 && !is_sep(path[n - 1])) n--;
+    /* drop the separator itself, but keep root "/" */
+    while (n > 1 && is_sep(path[n - 1])) n--;
+#endif
+    if (n == 0) {
+        snprintf(out, outsz, ".");
+        return;
+    }
+
+    snprintf(out, outsz, "%.*s", (int)n, path);
 }
 
 
