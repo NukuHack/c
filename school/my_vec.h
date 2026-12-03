@@ -19,55 +19,63 @@ struct Vec {
 
 #include "my_utils.h"
 
-/* this is pasted to ever place where any kind of memory operation fails */
+/* Pasted wherever a memory operation fails */
 #if !defined(VEC_OOM_HANDLER)
 #  define VEC_OOM_HANDLER \
+  do { \
     perror("out of memory"); \
-    exit(1);
+    exit(1); \
+  } while(0)
 #endif
 
-
-/* small so any testing for resize is easy */
+/* small so testing resize behavior is easy */
 #if !defined(INIT_SIZE)
-#    define INIT_SIZE 2
+#  define INIT_SIZE 2
 #endif
 
 /**
- * grow the data-array to a pecific size (Atleast)
- * if current is bigger then this is a noop
+ * Grow the data-array so capacity is at least `min_cap`.
+ * If current capacity is already >= `min_cap`, this is a no-op.
+ * Expands `VEC_OOM_HANDLER` once on overflow or `realloc` failure.
  */
-#define vec_alloc(vec, size) \
+#define vec_reserve(vec, min_cap) \
     do { \
-        size_t cap_ = (vec).capacity; \
-        size_t desired_ = (size); \
-        if(cap_ < desired_) { \
-            cap_ = MAX(INIT_SIZE, desired_); \
-            void *p = realloc((vec).data, cap_ * sizeof(*(vec).data)); \
-            if (p) { \
-                (vec).data = p; \
-                (vec).capacity = cap_; \
-            } else { \
-                VEC_OOM_HANDLER \
+        size_t cap_ = (vec).capacity, req_ = (min_cap); \
+        bool ok_ = (cap_ >= req_); \
+        if (!ok_) { \
+            size_t next_ = MAX((size_t)INIT_SIZE, cap_); \
+            if (next_ >= req_) { \
+                next_ = req_; \
+            } else do { \
+                if (next_ > SIZE_MAX / 2u) { next_ = req_; break; } \
+                next_ <<= 1; \
+            } while (next_ < req_); \
+            if (sizeof(*(vec).data) > 0 && next_ <= SIZE_MAX / sizeof(*(vec).data)) { \
+                void *p_ = realloc((vec).data, next_ * sizeof(*(vec).data)); \
+                if (p_) { \
+                    (vec).data = p_; \
+                    (vec).capacity = next_; \
+                    ok_ = true; \
+                } \
             } \
         } \
+        if (!ok_) \
+            VEC_OOM_HANDLER \
     } while (0)
 
 /**
- * grow the data-array
- * !! Unconditional !! make sure to check if needed Before
+ * Grow the data-array to a specific size (at least).
+ * If current is bigger then this is a noop.
+ */
+#define vec_alloc(vec, size) \
+    vec_reserve((vec), (size))
+
+/**
+ * Grow the data-array.
+ * !! Unconditional !! Make sure to check if needed before.
  */
 #define vec_grow(vec) \
-    do { \
-        size_t cap_ = (vec).capacity; \
-        cap_ = MAX(INIT_SIZE, cap_ << 1); \
-        void *p = realloc((vec).data, cap_ * sizeof(*(vec).data)); \
-        if (p) { \
-            (vec).data = p; \
-            (vec).capacity = cap_; \
-        } else { \
-            VEC_OOM_HANDLER \
-        } \
-    } while (0)
+    vec_reserve((vec), MIN((vec).capacity + 1u, SIZE_MAX));
 
 /**
  * learned from github, git push --force
