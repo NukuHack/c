@@ -140,9 +140,9 @@ extern const char *const units[]; // in code
 #define Strcmp(A, o, B) (strcmp((A), (B)) o 0)
 
 // auto cast memory alloc
-#define New(ty, n) ( (ty *) malloc((n) * sizeof(ty)) )
-#define New_c(ty, n) ( (ty *) calloc((n), sizeof(ty)) )
-#define Re_New(ty, old, n) ( (ty *) realloc((old), (n) * sizeof(ty)) )
+#define New(ty, n) ( (ty *) malloc((size_t)(n) * sizeof(ty)) )
+#define New_c(ty, n) ( (ty *) calloc((size_t)(n), sizeof(ty)) )
+#define Re_New(ty, old, n) ( (ty *) realloc((old), (size_t)(n) * sizeof(ty)) )
 
 /**
  * "cap" is the current capacity, by default it doubles
@@ -295,6 +295,14 @@ extern const char *const units[]; // in code
     for (Ty *var, *arr_start_ = (Ty *)(arr), *arr_ptr_ = arr_start_, \
          *arr_end_ = arr_start_ ? arr_start_ + (size_t)(len) : arr_start_; \
          arr_ptr_ != arr_end_ && ((var = arr_ptr_), 1); arr_ptr_++)
+
+
+//void arr_fill(int *arr, size_t len);
+//decided to evaluate "val" each set, so random will work
+#define arr_fill(ty, arr, len, val) \
+    arr_foreach_p(ty, var, arr, len) \
+        *var = val;
+
 
 /* Current index; valid only inside an arr_foreach/arr_foreach_p body. */
 #define arr_for_i ((size_t)(arr_ptr_ - arr_start_))

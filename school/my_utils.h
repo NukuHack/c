@@ -72,8 +72,6 @@ int arr_max(const int *arr, size_t len);
 int arr_min(const int *arr, size_t len);
 // Returns sum, or 0
 int arr_sum(const int *arr, size_t len);
-// Fill with random values 0..100
-void arr_fill(int *arr, size_t len);
 // Fill with num
 void arr_set(int *arr, size_t len, int num);
 // qsort, it is just a wrapper for the std's impl

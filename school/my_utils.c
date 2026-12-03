@@ -27,7 +27,7 @@ int my_main(int argc, cstr *argv) {
 int arr_main(void) {
     int tomb[LENGTH];
 
-    arr_fill(ARR_L(tomb));
+    arr_fill(int, tomb, ARR_S(tomb), randi_b(0,100));
     arr_qsort(ARR_L(tomb));
     arr_reverse(int, tomb, ARR_S(tomb));
 
@@ -180,11 +180,6 @@ int arr_sum(const int *arr, size_t len) {
     return sum;
 }
 
-
-void arr_fill(int *arr, size_t len) {
-    arr_foreach_p(int, var, arr, len)
-        *var = randi_b(0, 100);
-}
 
 void arr_set(int *arr, size_t len, int num) {
     arr_foreach_p(int, var, arr, len)
