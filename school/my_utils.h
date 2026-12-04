@@ -18,6 +18,17 @@
 #  endif /* win-def */
 #endif
 
+typedef enum {
+    COLOR_BLACK,
+    COLOR_BLUE,
+    COLOR_RED,
+    COLOR_MAGENTA,
+    COLOR_GREEN,
+    COLOR_CYAN,
+    COLOR_YELLOW,
+    COLOR_WHITE
+} color;
+
 // generate a random between bounds
 int randi_b(int min, int max);
 // random int
@@ -48,6 +59,10 @@ int cmp_int_ptr(const void *a, const void *b);
 bool is_space(cstr s);
 /* ---- CPU time ---- */
 double bench_cpu_now(void);
+/* convert color to bd escape string */
+cstr color_to_bg_str(const color color);
+/* convert color to fg escape string */
+cstr color_to_fg_str(const color color);
 
 // temp dir, not thread safe
 cstr temp_dir(void);

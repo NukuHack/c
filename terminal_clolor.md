@@ -1,15 +1,7 @@
-## Basic terminals typically use a set of 8 standard colors (plus bright variants in many terminals) with predefined escape codes.  
+## Basic terminals typically use a set of 8 standard colors with predefined escape codes.  
+ - Note: In many contexts, \033 can be replaced with \e or \x1b.
+ - These are equivalent representations of the ASCII escape character.
 ## These are based on ANSI escape sequences. The codes are:  
-
-## Standard colors (low intensity, often normal/dark):  
-- Black: \033[30m
-- Red: \033[31m
-- Green: \033[32m
-- Yellow: \033[33m
-- Blue: \033[34m
-- Magenta: \033[35m
-- Cyan: \033[36m
-- White: \033[37m
 
 ## Bight colors (high intensity, often bold/bright):  
 - Bright Black (Gray): \033[90m
@@ -21,16 +13,6 @@
 - Bright Cyan: \033[96m
 - Bright White: \033[97m
 
-## Background colors (standard):  
-- Black background: \033[40m
-- Red background: \033[41m
-- Green background: \033[42m
-- Yellow background: \033[43m
-- Blue background: \033[44m
-- Magenta background: \033[45m
-- Cyan background: \033[46m
-- White background: \033[47m
-
 ## Bright background colors (not supported in all terminals, but common):  
 - Bright Black background: \033[100m
 - Bright Red background: \033[101m
@@ -40,10 +22,6 @@
 - Bright Magenta background: \033[105m
 - Bright Cyan background: \033[106m
 - Bright White background: \033[107m
-
-## Reset code to revert to default terminal colors: \033[0m  
- - Note: In many contexts, \033 can be replaced with \e or \x1b.
- - These are equivalent representations of the ASCII escape character.
 
 ## Escape stuff: - other thing with custom behaviour in terminals  
 
@@ -59,11 +37,6 @@
  - \033[2J -	clear entire screen
  - \033[s / \033[u -	save / restore cursor position
  - \033 - is ESC (octal 033 = 0x1B).
-
-# Char stuff:  
- - \n - new line
- - \r - return to start of the line
- - \t - simple tab
 
 # C\_strings : the non ascii version
 In C wide strings are the first try to make "non ascii strings" while it works flawlessly for utf8, 90%-time for utf16, but for utf32 it is not so much

@@ -185,6 +185,32 @@ extern const char *const units[]; // in code
     if (!bool_at_grow_) {} else /* so after the macro we can do out custom handling */
 
 
+#define COLOR_ESCAPE "\33["
+
+/* ---- background (SGR 40-47) ---- */
+#define BG_COLOR_BLACK   COLOR_ESCAPE "40m"
+#define BG_COLOR_RED     COLOR_ESCAPE "41m"
+#define BG_COLOR_GREEN   COLOR_ESCAPE "42m"
+#define BG_COLOR_YELLOW  COLOR_ESCAPE "43m"
+#define BG_COLOR_BLUE    COLOR_ESCAPE "44m"
+#define BG_COLOR_MAGENTA COLOR_ESCAPE "45m"
+#define BG_COLOR_CYAN    COLOR_ESCAPE "46m"
+#define BG_COLOR_WHITE   COLOR_ESCAPE "47m"
+
+/* ---- foreground (SGR 30-37) ---- */
+#define FG_COLOR_BLACK   COLOR_ESCAPE "30m"
+#define FG_COLOR_RED     COLOR_ESCAPE "31m"
+#define FG_COLOR_GREEN   COLOR_ESCAPE "32m"
+#define FG_COLOR_YELLOW  COLOR_ESCAPE "33m"
+#define FG_COLOR_BLUE    COLOR_ESCAPE "34m"
+#define FG_COLOR_MAGENTA COLOR_ESCAPE "35m"
+#define FG_COLOR_CYAN    COLOR_ESCAPE "36m"
+#define FG_COLOR_WHITE   COLOR_ESCAPE "37m"
+
+#define FG_COLOR_DEFAULT COLOR_ESCAPE "39m"
+#define BG_COLOR_DEFAULT COLOR_ESCAPE "49m"
+
+#define COLOR_RESET  COLOR_ESCAPE "0m"
 
 
 #if !defined(IO)

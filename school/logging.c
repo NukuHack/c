@@ -87,17 +87,14 @@ void log_clear(void) {
 }
 
 
-cstr log_clrcol(void) {
-    return "\033[0m";
-}
 cstr log_lvlcol(log_lvl lvl) {
     switch (lvl) {
-        case TRACE: return "\033[32m";
-        case DEBUG: return "\033[34m";
-        case INFO: return "\033[37m";
-        case WARN: return "\033[33m";
-        case ERROR: return "\033[31m";
-        default: return log_clrcol();
+        case TRACE: return FG_COLOR_CYAN;
+        case DEBUG: return FG_COLOR_BLUE;
+        case INFO: return FG_COLOR_WHITE;
+        case WARN: return FG_COLOR_YELLOW;
+        case ERROR: return FG_COLOR_RED;
+        default: return COLOR_RESET;
     }
 }
 cstr log_lvlstr(log_lvl lvl) {
@@ -139,7 +136,7 @@ void log_line(log_lvl lvl, cstr msg) {
         if (len > 0)
             fputs(msg, out);
         if (show_color)
-            fputs(log_clrcol(), out);
+            fputs(COLOR_RESET, out);
         if (!msg || !endN)
             fputc('\n', out);
 
@@ -166,7 +163,7 @@ void log_line(log_lvl lvl, cstr msg) {
         if (len > 0)
             fputs(msg, out);
         if (show_color_file)
-            fputs(log_clrcol(), out);
+            fputs(COLOR_RESET, out);
         if (!msg || !endN)
             fputc('\n', out);
 

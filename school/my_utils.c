@@ -82,6 +82,33 @@ int cmp(int a, int b) {
     return (a > b) - (a < b);
 }
 
+cstr color_to_bg_str(const color color) {
+    switch(color) {
+        case COLOR_BLACK:    return BG_COLOR_BLACK;
+        case COLOR_BLUE:     return BG_COLOR_BLUE;
+        case COLOR_RED:      return BG_COLOR_RED;
+        case COLOR_MAGENTA:  return BG_COLOR_MAGENTA;
+        case COLOR_GREEN:    return BG_COLOR_GREEN;
+        case COLOR_CYAN:     return BG_COLOR_CYAN;
+        case COLOR_YELLOW:   return BG_COLOR_YELLOW;
+        case COLOR_WHITE:    return BG_COLOR_WHITE;
+        default : return BG_COLOR_DEFAULT;
+    }
+}
+cstr color_to_fg_str(const color color) {
+    switch (color) {
+        case COLOR_BLACK:   return FG_COLOR_BLACK;
+        case COLOR_BLUE:    return FG_COLOR_BLUE;
+        case COLOR_RED:     return FG_COLOR_RED;
+        case COLOR_MAGENTA: return FG_COLOR_MAGENTA;
+        case COLOR_GREEN:   return FG_COLOR_GREEN;
+        case COLOR_CYAN:    return FG_COLOR_CYAN;
+        case COLOR_YELLOW:  return FG_COLOR_YELLOW;
+        case COLOR_WHITE:   return FG_COLOR_WHITE;
+        default : return FG_COLOR_DEFAULT;
+    }
+}
+
 void clear(void) {
     #if defined(WIN)
         system("cls");
