@@ -67,12 +67,11 @@ ptrdiff_t fgetstack(str *bufptr, size_t *n, FILE *in) {
     if (!fgets(*bufptr, chunk, in))
         return ferror(in) ? -1 : 0; /* distinguish error from EOF */
 
-    str nul = (str)memchr(*bufptr, '\0', *n);
-    if (!nul) {
+    size_t len = strlen_safe(*bufptr, (size_t)*n);
+    if (*n == len) {
         errno = EOVERFLOW;
         return -1;
     }
-    size_t len = (size_t)(nul - *bufptr);
 
     if (len == 0 && ferror(in))
         return -1;
@@ -133,15 +132,13 @@ ptrdiff_t fgetbatch(str *bufptr, size_t *n, FILE *in, bool stpN) {
         IF_NGROW(char, *bufptr, n, len)
             return -1; // realloc failed
 
-        size_t avail = *n - len;    /* room including NUL */
-        int chunk = (avail > (size_t)INT_MAX) ? INT_MAX : (int)avail;
+        int chunk = CLAMP(*n - len /* room including NUL */, INT_MAX, size_t);
 
         if (!fgets((*bufptr) + len, chunk, in))
             break; /* EOF or error */
 
-        /* fgets guarantees a NUL; memchr is bounded, unlike strlen, so no segfault. */
-        str nul = (str)memchr((*bufptr) + len, '\0', (size_t)chunk);
-        size_t written = (size_t)(nul - ((*bufptr) + len));
+        /* fgets guarantees a NUL. */
+        size_t written = strlen_safe((*bufptr) + len, (size_t)chunk);
         len += written;
 
         if (written > 0 && (*bufptr)[len - 1] == '\n')
