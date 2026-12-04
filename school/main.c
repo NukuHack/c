@@ -43,7 +43,7 @@ long check_sum(const Adat *adat) {
     while (arr != end) {
         b = *arr;
         cs *= 31;
-        cs += (unsigned int)b.karakter + (unsigned int)b.darabszam;
+        cs += (uint)(uchar)b.karakter + (uint)b.darabszam;
         cs %= 1000000007;
         arr++;
     }
@@ -184,7 +184,7 @@ ending:;;
     return ret;
 }
 
-int test_main(int argc, cstr *argv) {
+int main(int argc, cstr *argv) {
     bool ret = 1;
     goto body;
 memch:;
@@ -255,7 +255,7 @@ A program a parancssori argumentumként beolvasott fájlt
     goto memch;
 }
 
-int main(void) {
+int main_t(void) {
     bool ret = 1;
     goto body;
 memch:;
@@ -327,6 +327,10 @@ Adat *parse_adat(str raw) {
     line += strlen("HEADER: ");
     int count = 0;
     advance(line, parse_i(line, &count));
+    if (count < 0) {
+        fputs("bad block count\n", stderr);
+        goto ending;
+    }
     line += strlen(";CS:");
     long check = 0;
     advance(line, parse_l(line, &check));
@@ -346,7 +350,7 @@ Adat *parse_adat(str raw) {
         }
         int tmpc = 0; uint tmpu = 0;
         advance(line, parse_i(line, &tmpc));
-        if (tmpc < 0 || tmpc > UCHAR_MAX) {
+        if (tmpc <= 0 || tmpc > UCHAR_MAX) {
             fputs("bad char code\n", stderr);
             goto ending;
         }
@@ -385,17 +389,21 @@ str kitomorit(const Adat* adat) {
     if (!txt) return NULL;
 
     RleBlokk *arr = adat->blokkok, *end = arr + adat->blokkok_szama, b;
-    if (!arr) return NULL;
-    size_t cur = 0;
+    if (!arr) {
+        destroy(txt);
+        return NULL;
+    }
+    //size_t cur = 0;
     str set = txt;
     while (arr != end) {
         b = *arr;
         // memset(txt + cur, b.karakter, (size_t)b.darabszam); // nicer version
-        while (b.darabszam-- > 0)
+        while (0 < b.darabszam--)
             *set++ = b.karakter;
-        cur += (size_t)b.darabszam;
+        //cur += (size_t)b.darabszam;
         arr++;
     }
+    *set = '\0';
     return txt;
 }
 

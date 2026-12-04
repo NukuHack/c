@@ -89,9 +89,11 @@ ptrdiff_t fgetbatch(str *bufptr, size_t *n, FILE *in, bool stpN) {
         return -1; // wrong args
     }
     size_t len = 0;
-    // we can use the same "realloc - resize"; realloc "NULL" is just a malloc
-    IF_NGROW(char, *bufptr, n, len)
-        return -1; // realloc failed
+    {
+        // we can use the same "realloc - resize"; realloc "NULL" is just a malloc
+        IF_NGROW(char, *bufptr, n, len)
+            return -1; // realloc failed
+    }
 #if !ZERO
     // simplest version : dynamic mem alloc - handles null input 
     // char-by-char so any extension / refinement is easy to do 

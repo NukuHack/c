@@ -45,8 +45,8 @@ int print_a_file(FILE *fp, FILE *out) {
     return 0;
 }
 
-int main(int argc, char **argv) {
-    char **arg = shift_args(&argc, &argv);
+int main(int argc, cstr *argv) {
+    cstr *arg = shift_args(&argc, &argv);
     if (!argc)
         return print_a_file(stdin, stdout);
 

@@ -17,7 +17,7 @@ fi
 
 base_flags="-W -Wall -Wextra -Wconversion -Warray-bounds -Wunused -Wwrite-strings \
 -Wswitch -Wswitch-bool -Wmaybe-uninitialized -O -Waddress -Waggregate-return \
--Waggressive-loop-optimizations -pedantic -Wpedantic -std=c99 -g "
+-Waggressive-loop-optimizations -Wshadow=global -pedantic -Wpedantic -std=c99 -g "
 
 mem_flags=" -DMY_MEMCHECK -DMY_LOGGING=5 "
 mem_files="logging.c memcheck.c "

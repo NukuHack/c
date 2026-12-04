@@ -152,12 +152,12 @@ extern const char *const units[]; // in code
     do { \
         size_t *cap_p = (cap),  cap_,  size_, new_cap; \
         void *buf_ = (buf); \
-        if (!cap_p || (size_ = (size)) == 0 || size_ > GB || (cap_ = *cap_p) > GB) { \
+        if (!cap_p || !(size_ = (size)) || size_ > GB || (cap_ = *cap_p) > GB) { \
             errno = EINVAL; \
             (out) = NULL; \
             break; \
         } /* after this check it will NOT overflow in 64 bit systems */ \
-        new_cap = cap_ ? cap_ * 2 : BUF_LEN; \
+        new_cap = MAX(cap_<<1, BUF_LEN); \
         (out) = realloc(buf_, new_cap * size_); \
         if (!(out)) { \
             errno = ENOMEM; \
@@ -167,37 +167,22 @@ extern const char *const units[]; // in code
         *(cap) = new_cap; \
     } while (0)
 
-// never frees, dealloc must be handled by the user
-//  - this is an unconditional grow, check before
-#define TRY_GROW(buf, cap, size, out_ok_) \
-    do { \
-        void *buf_ptr_ = (buf), *ptr; \
-        size_t temp_cap_ = *(cap),  elem_size_ = (size); \
-        resize_buff(ptr, buf_ptr_, &temp_cap_, elem_size_); \
-        if (ptr) { \
-            (buf) = ptr; \
-            *(cap) = temp_cap_; \
-            (out_ok_) = true; \
-        } else (out_ok_) = false; \
-    } while (0)
-
 // a proper name for this would be "if resizing the array failed"
 #define IF_NGROW(Ty, buf, cap, count) \
-    bool tested_bool_at_grow_ = true; /* this is exposed outside so only one of this macro can be used in one scope */ \
-    do { /* inner scope not to expose the rest of the variables */ \
-        size_t current_size_ = *(cap); \
-        size_t current_count_ = (count); \
+    bool bool_at_grow_ = true; /* this is exposed outside so only one of this macro can be used in one scope */ \
+    { /* inner scope not to expose the rest of the variables */ \
+        size_t c_size_ = *(cap),  c_count_ = (count); \
         void *buf_ptr_ = (buf), *p; \
-        if (!buf_ptr_ || current_size_ < 4u || current_size_ < current_count_ + 3u) { \
-            resize_buff(p, buf_ptr_, &current_size_, sizeof(Ty)); \
+        if (!buf_ptr_ || c_size_ < 4u || c_size_ < c_count_ + 3u) { \
+            resize_buff(p, buf_ptr_, &c_size_, sizeof(Ty)); \
             if (p) { \
                 (buf) = p; \
-                *(cap) = current_size_; \
-                tested_bool_at_grow_ = false; \
+                *(cap) = c_size_; \
+                bool_at_grow_ = false; \
             } \
-        } else tested_bool_at_grow_ = false; \
-    } while (0); \
-    if (!tested_bool_at_grow_) {} else /* so after the macro we can do out custom handling */
+        } else bool_at_grow_ = false; \
+    } \
+    if (!bool_at_grow_) {} else /* so after the macro we can do out custom handling */
 
 
 
