@@ -60,6 +60,16 @@ typedef int (predicate)(int);
 char inpc_s(cstr text, predicate *filter);
 
 #define inpc() inpc_s("input an alphabetic char: ", (predicate*)isalpha)
+
+/* true if c is [yYnN] */
+static inline int y_or_n(int c) {
+    int ch = tolower(c);
+    return ch == 'y' || ch == 'n';
+}
+static inline int always_true(int _) {
+    UNUSED(_);
+    return 1;
+}
 // returns true on 'y' || 'Y', retry on anything not 'n' || 'N'
 #define confirm(text) (tolower(inpc_s(text, y_or_n)) == 'y')
 

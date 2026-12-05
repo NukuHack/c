@@ -3,6 +3,8 @@
 
 #include "my_utils.h"
 #include "my_io.h"
+#include "my_cmd.h"
+/* Több fájlba tagold a forrás kódodat! */
 
 typedef struct RleBlokk {
     char karakter;          // Az ismétlődő karakter
@@ -35,6 +37,34 @@ size_t length(const Adat* adat) {
     }
     return len;
 }
+size_t comp_length(const Adat* adat) {
+    if (!adat) return 0;
+    size_t len = 50; //strlen("HEADER: "/*FMT_int*/";CS:"/*FMT_uint*/"\n"); // 20 or so for nums + safety
+    len += 16 * (size_t)adat->blokkok_szama; // strlen(/*FMT_uint*/";"/*FMT_int*/"\n"); // 255;2147483647\n -> 3 + 1 + 11 + 1 = at max 16 / line
+    return len;
+}
+str stringify_adat(const Adat *adat) {
+    if (!adat) return NULL;
+    RleBlokk *arr = adat->blokkok, *end = arr + adat->blokkok_szama, b;
+    if (!arr) return NULL;
+    size_t len = comp_length(adat);
+    str txt = New(char, len + 1);
+    if (!txt) return NULL;
+
+    str set = txt;
+    // HEADER: <blokkok_szama>;CS:<kiszámított_checksum>
+    set += sprintf(set, "HEADER: "FMT_int";CS:"FMT_uint"\n", adat->blokkok_szama, adat->checksum);
+    while (arr != end) {
+        b = *arr;
+        // <karakter_ascii_kodja>;<darabszam>
+        // uint so parsing is easier (no negatives)
+        //  - 2 step convert, so negative stays "real" data, not a giant 32bit num
+        set += sprintf(set, FMT_uint";"FMT_int"\n", (uint)(uchar)b.karakter, b.darabszam);
+        arr++;
+    }
+    *set = '\0';
+    return txt;
+}
 long check_sum(const Adat *adat) {
     if (!adat) return -1;
     RleBlokk *arr = adat->blokkok, *end = arr + adat->blokkok_szama, b;
@@ -65,118 +95,37 @@ void print_header(const Adat *adat) {
 }
 
 str read_from(const char *arg, bool decomp) {
-    str var = NULL;
-    size_t len = 0;
-    if (is_space(arg)) {
-        var = inps_s(NULL);
-        if (!var) {
-            perror("inp str");
-            return NULL;
-        }
-        len = strlen(var);
-    } else {
-        FILE *fp = fopen(arg, "rb"); // b so stupid windows won't complain
-        if (!fp) {
-            perror("file open"); // "Ha a fájl nem létezik vagy üres, a program írjon ki hibaüzenetet"
-            return NULL;
-        }
-        size_t cap = 0;
-        // here we assume that the user does not want to read in a file bigger than their ram
-        ptrdiff_t red = fgetbatch(&var, &cap, fp, false);
-        fclose(fp);
-        if (red == 0) {
-            destroy(var);
-            fputs("no file data\n", stderr);
-            return NULL;
-        } else if (red < 0) {
-            destroy(var);
-            perror("file read");
-            return NULL;
-        }
-        len = (size_t)red;
+    str var = read_from_arg(arg);
+    if (!var) {
+        perror("inp str"); // "Ha a fájl nem létezik vagy üres, a program írjon ki hibaüzenetet"
+        return NULL;
     }
     if (decomp) {
         Adat *adat = parse_adat(var);
         destroy(var);
-        if (!adat)
-            return NULL;
+        if (!adat) return NULL;
         str raw_txt = kitomorit(adat);
         destroy(adat->blokkok);
         destroy(adat);
         if (!raw_txt) {
+            perror("decomp failed");
             return NULL;
         }
         var = raw_txt;
-        len = strlen(var);
     }
-    // "A beolvasás végén a memóriát pontosan akkora méretűre kell zsugorítani, amilyen hosszú a szöveg lett (a lezáró \0-t is beleértve)."
-    str txt = New(char, len + 1);
-    if (!txt) {
-        destroy(var);
-        perror("malloc");
-        return NULL;
-    }
-    memcpy(txt, var, len+1); // including 0 term
-    destroy(var);
-    return txt;
+    return var;
 }
 
-bool print_wrap(const Adat *adat, FILE *out, bool comp) {
-    if (!adat)
-        return false;
-    if (comp) {
-        if (check_sum(adat) != adat->checksum) { // only for debug
-            fputs("checked 'checksum' BUT it does Not match\n", stdout);
-            return false;
-        }
-        // HEADER: <blokkok_szama>;CS:<kiszámított_checksum>
-        fprintf(out, "HEADER: "FMT_int";CS:"FMT_uint"\n", adat->blokkok_szama, adat->checksum);
-        arr_foreach(RleBlokk, var, adat->blokkok, adat->blokkok_szama) {
-            // <karakter_ascii_kodja>;<darabszam>
-            // uint so parsing is easier (no negatives)
-            //  - 2 step convert, so negative stays "real" data, not a giant 32bit num
-            fprintf(out, FMT_uint";"FMT_int"\n", (uint)(uchar)var.karakter, var.darabszam);
-        }
-        return true;
-    }
-
-    str txt = kitomorit(adat);
-    if (!txt)
-        return false;
-    size_t len = strlen(txt);
-    ptrdiff_t wrote = fputbatch((cstr*)&txt, &len, out, false);
-    if (wrote <= 0 || len != (size_t)wrote) {
-        destroy(txt);
-        perror("write decomp");
-        return false;
-    }
-    if (txt[len-1] != '\n')
-        putc('\n', out);
-    destroy(txt);
-    return true;
-}
 bool write_to(cstr arg, const Adat *adat, bool comp) {
-    bool ret = false;
-    errno = 0;
-    if (is_space(arg)) {
-        ret = print_wrap(adat, stdout, comp);
-        goto ending;
+    str txt = NULL;
+    if (comp) {
+        txt = stringify_adat(adat);
+    } else {
+        txt = kitomorit(adat);
     }
-
-    if (file_exist(arg)) {
-        fputs("out file already exist, overwrite?\n", stdout);
-        if (!confirm("confirm y/n: "))
-            return false;
-    }
-    FILE *fp = fopen(arg, "w");
-    if (!fp) {
-        perror("output file open");
-        return false;
-    }
-    ret = print_wrap(adat, fp, comp);
-    fclose(fp);
-
-ending:;;
+    if (!txt) return false;
+    bool ret = write_to_arg(arg, txt);
+    destroy(txt);
     if (!ret) {
         if (!errno) errno = EINVAL;
         perror("write failed");
@@ -211,8 +160,7 @@ A program a parancssori argumentumként beolvasott fájlt
     arg = *shift_args(&argc, &argv); // file as arg input
 
     str txt = read_from(arg, false); // read-in
-    if (!txt)
-        goto memch;
+    if (!txt) goto memch;
 
     Adat *adat = tomorit(txt);
     size_t og_len = strlen(txt); // save for later "compression rate"
@@ -407,14 +355,7 @@ str kitomorit(const Adat* adat) {
     return txt;
 }
 
-bool append_blokk(Adat *adat, size_t *cap, RleBlokk b) {
-    IF_NGROW(RleBlokk, adat->blokkok, cap, (size_t)adat->blokkok_szama) {
-        perror("adat, grow");
-        return false;
-    }
-    adat->blokkok[adat->blokkok_szama++] = b;
-    return true;
-}
+
 // might fail -> NULL
 // otherwise this needs freeing
 Adat *tomorit(const char* txt) {
@@ -432,20 +373,23 @@ Adat *tomorit(const char* txt) {
     size_t cap = 0;
     RleBlokk b = { *txt++, 1 };
 
-    while (*txt) {
-        if (*txt == b.karakter)
+    for (;; txt++) {
+        if (*txt == b.karakter) {
             b.darabszam++;
-        else {
-            if (!append_blokk(adat, &cap, b))
-                goto ending;
-            b.karakter = *txt;
-            b.darabszam = 1;
+            continue;
         }
-        txt++;
+        /* character changed OR end-of-string */
+        IF_NGROW(RleBlokk, adat->blokkok, &cap, (size_t)adat->blokkok_szama) {
+            perror("adat, grow");
+            goto ending;
+        }
+        adat->blokkok[adat->blokkok_szama++] = b;
+        // end-of-string
+        if (!*txt) break;
+        
+        b.karakter = *txt;
+        b.darabszam = 1;
     }
-
-    if (!append_blokk(adat, &cap, b))
-        goto ending;
 
     long cs = check_sum(adat);
     if (cs < 0) {

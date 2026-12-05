@@ -52,4 +52,14 @@ void input_shutdown(void);  // restore terminal/console; safe to call multiple t
 // Poll for one event (see semantics above).
 bool input_poll(KeyEvent *event, int timeout_ms);
 
+// Convert a KeyEvent to a single printable ASCII character.
+// Returns '\0' if the event is not a printable character
+// (arrows, F-keys, Enter/Tab/Backspace, non-ASCII, etc.).
+// Modifier flags (ctrl/alt/shift) are left on the event for the caller.
+static inline char key_event_char(const KeyEvent *event) {
+    if (!event || event->code != KEY_CHAR) return '\0';
+    unsigned char c = (unsigned char)event->character;
+    return (c >= 0x20 && c <= 0x7E) ? (char)c : '\0';
+}
+
 #endif // INPUT_H

@@ -62,7 +62,7 @@
 
 // evaulates values multiple times, careful with the calling
 #if !defined(CLAMP)
-#  define CLAMP(a, b, ty) (ty)MIN((a),(b)) // clamp a to b, return min, in type ty
+#  define CLAMP(a, b, Ty) (Ty)MIN((a),(b)) // clamp a to b, return min, in type Ty
 #endif
 #if !defined(MIN) && !defined(MAX) && !defined(ABS)
 #  define MIN(a, b) ((a) < (b) ? (a) : (b))
@@ -127,9 +127,9 @@ extern const char *const units[]; // in code
 
 
 /* swap the data of 2 pointers */
-#define mem_swap(ty, a, b) \
+#define mem_swap(Ty, a, b) \
   do { \
-    ty Tmp; size_t s = sizeof(ty); \
+    Ty Tmp; size_t s = sizeof(Ty); \
     memcpy(&Tmp, (a), s); \
     memcpy((a), (b), s); \
     memcpy((b), &Tmp, s); \
@@ -140,44 +140,48 @@ extern const char *const units[]; // in code
 #define Strcmp(A, o, B) (strcmp((A), (B)) o 0)
 
 // auto cast memory alloc
-#define New(ty, n) ( (ty *) malloc((size_t)(n) * sizeof(ty)) )
-#define New_c(ty, n) ( (ty *) calloc((size_t)(n), sizeof(ty)) )
-#define Re_New(ty, old, n) ( (ty *) realloc((old), (size_t)(n) * sizeof(ty)) )
+#define New(Ty, n) ( (Ty *) malloc((size_t)(n) * sizeof(Ty)) )
+#define New_c(Ty, n) ( (Ty *) calloc((size_t)(n), sizeof(Ty)) )
+#define Re_New(Ty, old, n) ( (Ty *) realloc((old), (size_t)(n) * sizeof(Ty)) )
 
 /**
  * "cap" is the current capacity, by default it doubles
  * "NULL" = failed, anything else is a prt caller must free
  */
-#define resize_buff(out, buf, cap, size) \
-    do { \
-        size_t *cap_p = (cap),  cap_,  size_, new_cap; \
-        void *buf_ = (buf); \
-        if (!cap_p || !(size_ = (size)) || size_ > GB || (cap_ = *cap_p) > GB) { \
-            errno = EINVAL; \
-            (out) = NULL; \
-            break; \
-        } /* after this check it will NOT overflow in 64 bit systems */ \
-        new_cap = MAX(cap_<<1, BUF_LEN); \
-        (out) = realloc(buf_, new_cap * size_); \
-        if (!(out)) { \
-            errno = ENOMEM; \
-            (out) = NULL; \
-            break; \
-        } \
-        *(cap) = new_cap; \
-    } while (0)
+static inline void *resize_buff(void *buf, size_t *cap, size_t size) {
+    size_t cap_, new_cap;
+    /* after this check it will NOT overflow on 64-bit systems */
+    if (!cap || !size || size > GB || (cap_ = *cap) > GB) {
+        errno = EINVAL;
+        return NULL;
+    }
+    new_cap = MAX(cap_ << 1, BUF_LEN);
+    void *new_buf = realloc(buf, new_cap * size);
+    if (!new_buf) {
+        errno = ENOMEM;
+        return NULL;
+    }
+    *cap = new_cap;
+    return new_buf;
+}
+
+
+/* this is the overhead for : insertion, null term for strings etc ... */
+#if !defined(IF_NGROW_OVERHEAD)
+#    define IF_NGROW_OVERHEAD 3u
+#endif /* IF_NGROW_OVERHEAD */
 
 // a proper name for this would be "if resizing the array failed"
 #define IF_NGROW(Ty, buf, cap, count) \
     bool bool_at_grow_ = true; /* this is exposed outside so only one of this macro can be used in one scope */ \
     { /* inner scope not to expose the rest of the variables */ \
-        size_t c_size_ = *(cap),  c_count_ = (count); \
-        void *buf_ptr_ = (buf), *p; \
-        if (!buf_ptr_ || c_size_ < 4u || c_size_ < c_count_ + 3u) { \
-            resize_buff(p, buf_ptr_, &c_size_, sizeof(Ty)); \
-            if (p) { \
-                (buf) = p; \
-                *(cap) = c_size_; \
+        size_t c_cap_ = *(cap),  c_count_ = (count); \
+        void *buf_ptr_ = (buf), *p_; \
+        if (!buf_ptr_ || c_cap_ < c_count_ + IF_NGROW_OVERHEAD) { \
+            p_ = resize_buff(buf_ptr_, &c_cap_, sizeof(Ty)); \
+            if (p_) { \
+                (buf) = p_; \
+                *(cap) = c_cap_; \
                 bool_at_grow_ = false; \
             } \
         } else bool_at_grow_ = false; \
@@ -185,33 +189,7 @@ extern const char *const units[]; // in code
     if (!bool_at_grow_) {} else /* so after the macro we can do out custom handling */
 
 
-#define COLOR_ESCAPE "\33["
-
-/* ---- background (SGR 40-47) ---- */
-#define BG_COLOR_BLACK   COLOR_ESCAPE "40m"
-#define BG_COLOR_RED     COLOR_ESCAPE "41m"
-#define BG_COLOR_GREEN   COLOR_ESCAPE "42m"
-#define BG_COLOR_YELLOW  COLOR_ESCAPE "43m"
-#define BG_COLOR_BLUE    COLOR_ESCAPE "44m"
-#define BG_COLOR_MAGENTA COLOR_ESCAPE "45m"
-#define BG_COLOR_CYAN    COLOR_ESCAPE "46m"
-#define BG_COLOR_WHITE   COLOR_ESCAPE "47m"
-
-/* ---- foreground (SGR 30-37) ---- */
-#define FG_COLOR_BLACK   COLOR_ESCAPE "30m"
-#define FG_COLOR_RED     COLOR_ESCAPE "31m"
-#define FG_COLOR_GREEN   COLOR_ESCAPE "32m"
-#define FG_COLOR_YELLOW  COLOR_ESCAPE "33m"
-#define FG_COLOR_BLUE    COLOR_ESCAPE "34m"
-#define FG_COLOR_MAGENTA COLOR_ESCAPE "35m"
-#define FG_COLOR_CYAN    COLOR_ESCAPE "36m"
-#define FG_COLOR_WHITE   COLOR_ESCAPE "37m"
-
-#define FG_COLOR_DEFAULT COLOR_ESCAPE "39m"
-#define BG_COLOR_DEFAULT COLOR_ESCAPE "49m"
-
-#define COLOR_RESET  COLOR_ESCAPE "0m"
-
+#define UNUSED(x) (void)(x) /* to avoid unused warnings */
 
 #if !defined(IO)
 #  define IO stdin,stdout
@@ -227,11 +205,9 @@ extern const char *const units[]; // in code
 #define NOT_0 1
 #define NOT_1 0
 
-/**
- * this is insainly unsafe
- * - what if the condition's result is not 0 or 1 ...
- */
-#define IF(cond, t, f) CAT(IF_, cond)(t, f)
+/* Normalize any expression to 0 or 1 before pasting */
+#define BOOL(x) NOT(NOT(x))
+#define IF(cond, t, f) CAT(IF_, BOOL(cond))(t, f)
 #define IF_0(t, f) f
 #define IF_1(t, f) t
 #define IF_T(cond, t) IF(cond, t, NOOP)
@@ -254,7 +230,7 @@ extern const char *const units[]; // in code
 #define FMT_float "%f"
 #define FMT_short FMT_int
 #define FMT_size_t "%zu"
-#define FMT_ptrdiff_t FMT_size_t
+#define FMT_ptrdiff_t "%td"
 
 /**
  * Compile time switch !!!!!!
@@ -263,18 +239,18 @@ extern const char *const units[]; // in code
  * - but that would need much more checking prop. __VA_ARGS__ so pain ...
  */
 #define SWITCH(cond) CAT(SWITCH_, cond)
-#define SWITCH_FMT(ty) CAT(FMT_, ty)
+#define SWITCH_FMT(Ty) CAT(FMT_, Ty)
 
 /* "high level wrappers" */
-#define printF(ty, val) printf(SWITCH_FMT(ty) "\n", val)
-#define VAR(ty, name, val) ty name = val;
+#define printF(Ty, val) printf(SWITCH_FMT(Ty) "\n", val)
+#define VAR(Ty, name, val) Ty name = val;
 
 /* print a pointer, if null print error */
-#define printP(ty, ptr) \
+#define printP(Ty, ptr) \
     do { \
-        ty *ptr_ = (ptr); \
-        if (!ptr_) fprintf(stderr, "expected \""#ty"\" ptr, got Null\n"); \
-        else printF(ty, *ptr_); \
+        Ty *ptr_ = (ptr); \
+        if (!ptr_) fprintf(stderr, "expected \""#Ty"\" ptr, got Null\n"); \
+        else printF(Ty, *ptr_); \
     } while (0)
 
 
@@ -310,8 +286,8 @@ extern const char *const units[]; // in code
 
 //void arr_fill(int *arr, size_t len);
 //decided to evaluate "val" each set, so random will work
-#define arr_fill(ty, arr, len, val) \
-    arr_foreach_p(ty, var, arr, len) \
+#define arr_fill(Ty, arr, len, val) \
+    arr_foreach_p(Ty, var, arr, len) \
         *var = val;
 
 
@@ -322,15 +298,15 @@ extern const char *const units[]; // in code
 #define forx(count) for (size_t i = 0, for_end_ = (count); i < for_end_; i++)
 
 /* print an array, in one line */
-#define arr_print(ty, arr, len) \
-    arr_print_fmt(ty, SWITCH_FMT(ty), arr, len)
+#define arr_print(Ty, arr, len) \
+    arr_print_fmt(Ty, SWITCH_FMT(Ty), arr, len)
 
 /* fmt must be a compile time Known */
-#define arr_print_fmt(ty, fmt, arr, len) \
+#define arr_print_fmt(Ty, fmt, arr, len) \
     do { \
         size_t len_ = (len); \
         fputs(#arr ") : [", stdout); \
-        arr_foreach(ty, var, (arr), len_) { \
+        arr_foreach(Ty, var, (arr), len_) { \
             if (arr_for_i != len_-1) \
                 printf(fmt ", ", var); \
             else printf(fmt, var); \
@@ -339,9 +315,9 @@ extern const char *const units[]; // in code
     } while (0)
 
 /* print an array, each item in a new line */
-#define arr_print_n(ty, arr, len) \
-    arr_foreach(ty, var, (arr), (len)) \
-        printf("idx "FMT_size_t") : "SWITCH_FMT(ty)"\n", arr_for_i, var);
+#define arr_print_n(Ty, arr, len) \
+    arr_foreach(Ty, var, (arr), (len)) \
+        printf("idx "FMT_size_t") : "SWITCH_FMT(Ty)"\n", arr_for_i, var);
 
 
 #endif /* MY_MACRO */

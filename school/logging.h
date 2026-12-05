@@ -3,6 +3,7 @@
 #define LOGGING_H
 
 #include "my_utils.h" // utils
+#include "my_cmd.h" // cmd & color
 
 typedef enum {
     TRACE = 5,

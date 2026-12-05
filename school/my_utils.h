@@ -18,17 +18,6 @@
 #  endif /* win-def */
 #endif
 
-typedef enum {
-    COLOR_BLACK,
-    COLOR_BLUE,
-    COLOR_RED,
-    COLOR_MAGENTA,
-    COLOR_GREEN,
-    COLOR_CYAN,
-    COLOR_YELLOW,
-    COLOR_WHITE
-} color;
-
 // generate a random between bounds
 int randi_b(int min, int max);
 // random int
@@ -37,8 +26,6 @@ int randi(void);
 double randd(void);
 // random double, bounded; please no NAN in this !!!
 double randd_b(double min, double max);
-/* true if c is [yYnN] */
-int y_or_n(int c);
 /* 2 pointers in alpha order, returns NULL if eq */
 cstr alphabetic(cstr a, cstr b);
 /* count the words (separator take in) */
@@ -59,10 +46,12 @@ int cmp_int_ptr(const void *a, const void *b);
 bool is_space(cstr s);
 /* ---- CPU time ---- */
 double bench_cpu_now(void);
-/* convert color to bd escape string */
-cstr color_to_bg_str(const color color);
-/* convert color to fg escape string */
-cstr color_to_fg_str(const color color);
+/* memchr is bounded, unlike strlen, so no segfault */
+static inline size_t strlen_safe(cstr s, size_t maxlen) {
+    if (!s) return 0;
+    cstr p = memchr(s, 0, maxlen);
+    return p ? (size_t)(p - s) : maxlen;
+}
 
 // temp dir, not thread safe
 cstr temp_dir(void);
