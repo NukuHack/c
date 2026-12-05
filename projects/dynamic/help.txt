@@ -7,3 +7,14 @@ cc -o host.out main.c -ldl
 to change internals at any time :
 cc -shared -fPIC -o lib.so lib.c
 
+executablelib :
+# 1. Build the "executable library"
+cc -fPIE -pie -rdynamic -o libexe lib2.c
+# 2. Build the patcher
+cc -o patch_pie patch_pie.c
+# 3. Build the host (link with -ldl)
+cc -o host main2.c -ldl
+# 4. Run it
+./host
+
+
