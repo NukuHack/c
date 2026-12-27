@@ -1,0 +1,1118 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>notepad · md-lite · click-to-edit</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            background: #1a1d23;
+            font-family: 'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            padding: 1.5rem;
+        }
+
+        .card {
+            width: 100%;
+            max-width: 1080px;
+            background: #0f1117;
+            border-radius: 28px;
+            box-shadow: 0 20px 40px -10px rgba(0, 0, 0, 0.6), 0 0 0 1px rgba(255, 255, 255, 0.03);
+            padding: 1.75rem 1.75rem 1.25rem 1.75rem;
+            transition: box-shadow 0.2s;
+        }
+
+        .card:focus-within {
+            box-shadow: 0 24px 48px -12px rgba(0, 0, 0, 0.8), 0 0 0 1px #3e6b8c;
+        }
+
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: baseline;
+            margin-bottom: 1.25rem;
+            padding: 0 0.25rem;
+            flex-wrap: wrap;
+            gap: 0.75rem;
+        }
+
+        .title {
+            color: #a9b7c6;
+            font-weight: 500;
+            font-size: 1.15rem;
+            letter-spacing: 0.3px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .title span {
+            background: #2a313c;
+            padding: 2px 10px;
+            border-radius: 20px;
+            font-size: 0.7rem;
+            color: #9aa8b9;
+            font-weight: 400;
+        }
+
+        .hint {
+            color: #6a7a8b;
+            font-size: 0.8rem;
+            display: flex;
+            gap: 16px;
+            flex-wrap: wrap;
+        }
+
+        .hint kbd {
+            background: #262e3a;
+            border-radius: 6px;
+            padding: 2px 8px;
+            font-family: monospace;
+            font-size: 0.75rem;
+            color: #b7c9da;
+            border: 1px solid #3a4352;
+        }
+
+        /* ---------- single-pane editor ---------- */
+        .editor-shell {
+            position: relative;
+            height: 74vh;
+            min-height: 540px;
+            background: #12161e;
+            border-radius: 18px;
+            box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.5), 0 0 0 1px #1e2530;
+            transition: box-shadow 0.15s;
+            overflow: hidden;
+        }
+
+        .editor-shell.editing {
+            box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.6), 0 0 0 2px #2f5a7a;
+        }
+
+        /* formatted view */
+        .preview {
+            position: absolute;
+            inset: 0;
+            padding: 1.5rem 1.8rem;
+            overflow-y: auto;
+            color: #e4e9f2;
+            font-family: 'Inter', 'Segoe UI', system-ui, sans-serif;
+            line-height: 1.7;
+            cursor: text;
+            white-space: pre-wrap;
+            word-break: break-word;
+        }
+
+        .preview h1 {
+            font-size: 1.9rem;
+            font-weight: 700;
+            color: #f0f6ff;
+            margin: 0.2rem 0 0.9rem 0;
+            padding-bottom: 0.4rem;
+            border-bottom: 1px solid #2a3441;
+            letter-spacing: -0.02em;
+        }
+
+        .preview h2 {
+            font-size: 1.35rem;
+            font-weight: 600;
+            color: #dce7f5;
+            margin: 1.1rem 0 0.55rem 0;
+            letter-spacing: -0.01em;
+        }
+
+        .preview h3 {
+            font-size: 1.1rem;
+            font-weight: 600;
+            color: #cbd8e8;
+            margin: 0.9rem 0 0.4rem 0;
+        }
+
+        .preview hr {
+            border: none;
+            border-top: 1px solid #2d3a4a;
+            margin: 1.3rem 0;
+        }
+
+        .preview p {
+            margin: 0.35rem 0;
+            color: #c6d2e0;
+        }
+
+        .preview .empty {
+            color: #3d4a5a;
+            font-style: italic;
+        }
+
+        /* ---------- lists ---------- */
+        .preview ul,
+        .preview ol {
+            margin: 0.45rem 0;
+            padding-left: 1.55rem;
+            color: #c6d2e0;
+        }
+
+        .preview li {
+            margin: 0.18rem 0;
+            padding-left: 0.1rem;
+        }
+
+        .preview li::marker {
+            color: #6b9fd6;
+        }
+
+        .preview ul ul,
+        .preview ul ol,
+        .preview ol ul,
+        .preview ol ol {
+            margin: 0.18rem 0;
+        }
+
+        /* ---------- tables ---------- */
+        .preview table {
+            border-collapse: collapse;
+            margin: 0.9rem 0;
+            width: 100%;
+            font-size: 0.95rem;
+            white-space: normal;
+        }
+
+        .preview th,
+        .preview td {
+            border: 1px solid #26303d;
+            padding: 0.45rem 0.7rem;
+            text-align: left;
+            vertical-align: top;
+            line-height: 1.5;
+        }
+
+        .preview th {
+            background: #18202b;
+            color: #dbe6f4;
+            font-weight: 600;
+        }
+
+        .preview tbody tr:nth-child(even) {
+            background: rgba(255, 255, 255, 0.018);
+        }
+
+        /* ---------- code ---------- */
+        .preview pre {
+            margin: 0.9rem 0;
+            padding: 0.9rem 1.1rem;
+            background: #0b0e14;
+            border: 1px solid #1e2530;
+            border-radius: 10px;
+            overflow-x: auto;
+            white-space: pre;
+            tab-size: 4;
+            font-family: 'JetBrains Mono', 'Fira Code', 'SF Mono', monospace;
+            font-size: 0.9rem;
+            line-height: 1.55;
+            color: #cdd9e5;
+        }
+
+        .preview pre code {
+            background: none;
+            border: none;
+            padding: 0;
+            font-size: inherit;
+            color: inherit;
+        }
+
+        .preview code {
+            font-family: 'JetBrains Mono', 'Fira Code', 'SF Mono', monospace;
+            font-size: 0.88em;
+            background: #1b232e;
+            border: 1px solid #2b3a4a;
+            border-radius: 5px;
+            padding: 1px 5px;
+            color: #a3c9e8;
+        }
+
+        .preview strong {
+            color: #eef4fc;
+            font-weight: 600;
+        }
+
+        .preview em {
+            color: #d3e0ee;
+        }
+
+        /* raw textarea (hidden until editing) */
+        textarea {
+            position: absolute;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            background: #12161e;
+            border: none;
+            border-radius: 18px;
+            padding: 1.5rem 1.8rem;
+            color: #e4e9f2;
+            font-family: 'JetBrains Mono', 'Fira Code', 'SF Mono', monospace;
+            font-size: 1.05rem;
+            line-height: 1.65;
+            resize: none;
+            outline: none;
+            caret-color: #6b9fd6;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.12s;
+        }
+
+        .editor-shell.editing textarea {
+            opacity: 1;
+            pointer-events: auto;
+        }
+
+        .editor-shell.editing .preview {
+            opacity: 0;
+            pointer-events: none;
+        }
+
+        textarea::placeholder {
+            color: #3d4a5a;
+            font-style: italic;
+            font-weight: 300;
+        }
+
+        .footer {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-top: 1.15rem;
+            padding: 0 0.25rem;
+            color: #6a7a8b;
+            font-size: 0.8rem;
+            flex-wrap: wrap;
+            gap: 0.75rem;
+        }
+
+        .status {
+            display: flex;
+            gap: 12px;
+            align-items: center;
+            flex-wrap: wrap;
+        }
+
+        .badge {
+            background: #1e2a36;
+            padding: 4px 12px;
+            border-radius: 20px;
+            font-size: 0.75rem;
+            color: #9bb1c7;
+            border: 1px solid #2b3a4a;
+            transition: all 0.2s;
+        }
+
+        .badge.saved {
+            background: #1f3a2e;
+            border-color: #2d6046;
+            color: #a3d9b5;
+        }
+
+        .badge.snap {
+            background: #2d2a1f;
+            border-color: #5a4d2a;
+            color: #e0cfa3;
+        }
+
+        button {
+            background: #262e3a;
+            border: none;
+            border-radius: 30px;
+            padding: 8px 20px;
+            color: #d0dbe8;
+            font-weight: 500;
+            font-size: 0.85rem;
+            cursor: pointer;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.3);
+            transition: all 0.15s;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            border: 1px solid #323d4b;
+        }
+
+        button:hover {
+            background: #2f3a48;
+            border-color: #4a5b6e;
+            color: #ecf3fc;
+        }
+
+        button:active {
+            transform: scale(0.97);
+            background: #1e2732;
+        }
+
+        button svg {
+            stroke: currentColor;
+            fill: none;
+            width: 16px;
+            height: 16px;
+            stroke-width: 2;
+            stroke-linecap: round;
+            stroke-linejoin: round;
+        }
+
+        .md-legend {
+            display: flex;
+            gap: 14px;
+            font-size: 0.72rem;
+            color: #6a7a8b;
+            align-items: center;
+            flex-wrap: wrap;
+        }
+
+        .md-legend code {
+            background: #1e2630;
+            padding: 2px 7px;
+            border-radius: 5px;
+            color: #9bb1c7;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.7rem;
+            border: 1px solid #2b3a4a;
+        }
+    </style>
+</head>
+<body>
+    <div class="card">
+        <div class="header">
+            <div class="title">
+                📝 notepad <span>md-lite · click to edit</span>
+            </div>
+            <div class="hint">
+                <span><kbd>Ctrl</kbd>+<kbd>Z</kbd> undo</span>
+                <span><kbd>Ctrl</kbd>+<kbd>Y</kbd> redo</span>
+                <span><kbd>Ctrl</kbd>+<kbd>S</kbd> snapshot</span>
+            </div>
+        </div>
+
+        <div class="editor-shell" id="editorShell">
+            <div class="preview" id="preview" aria-live="polite"></div>
+            <textarea id="editor" spellcheck="false" placeholder="start typing… supports # h1, ## h2, ### h3, --- divider, - lists (indent to nest), | tables |, ``` code fences, `inline code`, **bold**, *italic*"></textarea>
+        </div>
+
+        <div class="footer">
+            <div class="status">
+                <span class="badge" id="saveStatus">💾 ready</span>
+                <span class="badge" id="historyInfo">↩ history: 0</span>
+                <span class="badge" id="memInfo">≈ 0 KB</span>
+                <div class="md-legend">
+                    <span>md:</span>
+                    <code># h1</code>
+                    <code>## h2</code>
+                    <code>### h3</code>
+                    <code>---</code>
+                    <code>- list</code>
+                    <code>| a | b |</code>
+                    <code>```code</code>
+                </div>
+            </div>
+            <button id="clearHistoryBtn" title="clear undo history (keeps current text)">
+                <svg viewBox="0 0 24 24"><path d="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
+                clear history
+            </button>
+        </div>
+    </div>
+
+    <script>
+        (function() {
+            'use strict';
+
+            const STORAGE_KEY = 'notepad_text_v1';
+            const HISTORY_KEY = 'notepad_history_v1';
+            const MAX_HISTORY = 40;
+            const MAX_TOTAL_BYTES = 2 * 1024 * 1024;
+            const WORD_COALESCE_LIMIT = 15;
+
+            const editorShell = document.getElementById('editorShell');
+            const editor = document.getElementById('editor');
+            const preview = document.getElementById('preview');
+            const saveStatus = document.getElementById('saveStatus');
+            const historyInfo = document.getElementById('historyInfo');
+            const memInfo = document.getElementById('memInfo');
+            const clearHistoryBtn = document.getElementById('clearHistoryBtn');
+
+            // ---------- load ----------
+            let initialText = localStorage.getItem(STORAGE_KEY) || '';
+            editor.value = initialText;
+
+            let history = [];
+            try {
+                const stored = localStorage.getItem(HISTORY_KEY);
+                if (stored) {
+                    const parsed = JSON.parse(stored);
+                    if (Array.isArray(parsed)) {
+                        history = parsed.filter(item => typeof item === 'string');
+                        if (history.length > MAX_HISTORY) history = history.slice(-MAX_HISTORY);
+                    }
+                }
+            } catch (e) {
+                history = [];
+            }
+
+            if (history.length === 0) {
+                history.push(initialText);
+            } else if (history[history.length - 1] !== initialText) {
+                history.push(initialText);
+                if (history.length > MAX_HISTORY) history.shift();
+            }
+
+            // ---------- markdown-lite renderer ----------
+            const LIST_RE = /^([ \t]*)([-*+]|\d+[.)])[ \t]+(.*)$/;
+            const INLINE_RE = /(`[^`\n]+`|\*\*[^*\n]+\*\*|\*[^*\n]+\*)/g;
+
+            function indentWidth(s) {
+                let n = 0;
+                for (let i = 0; i < s.length; i++) n += s[i] === '\t' ? 4 : 1;
+                return n;
+            }
+
+            /* split a table row into trimmed cells, honouring \| escapes */
+            function splitRow(line) {
+                let s = line.trim();
+                if (s.charAt(0) === '|') s = s.slice(1);
+                if (s.length > 0 && s.charAt(s.length - 1) === '|' &&
+                    s.charAt(s.length - 2) !== '\\') {
+                    s = s.slice(0, -1);
+                }
+                const cells = [];
+                let cur = '';
+                for (let i = 0; i < s.length; i++) {
+                    const ch = s[i];
+                    if (ch === '\\' && s[i + 1] === '|') { cur += '|'; i++; continue; }
+                    if (ch === '|') { cells.push(cur); cur = ''; continue; }
+                    cur += ch;
+                }
+                cells.push(cur);
+                return cells.map(c => c.trim());
+            }
+
+            function isTableDelimiter(line) {
+                const t = line.trim();
+                if (t.indexOf('|') === -1) return false;
+                if (!/^[\s|:-]+$/.test(t)) return false;
+                const cells = splitRow(t);
+                if (cells.length === 0) return false;
+                return cells.every(c => /^:?-+:?$/.test(c));
+            }
+
+            /* inline: `code`, **bold**, *italic* */
+            function renderInline(text, parent) {
+                if (!text) return parent;
+                let last = 0;
+                let m;
+                INLINE_RE.lastIndex = 0;
+                while ((m = INLINE_RE.exec(text)) !== null) {
+                    if (m.index > last) {
+                        parent.appendChild(document.createTextNode(text.slice(last, m.index)));
+                    }
+                    const tok = m[0];
+                    if (tok.charAt(0) === '`') {
+                        const code = document.createElement('code');
+                        code.textContent = tok.slice(1, -1);
+                        parent.appendChild(code);
+                    } else if (tok.slice(0, 2) === '**') {
+                        const strong = document.createElement('strong');
+                        strong.textContent = tok.slice(2, -2);
+                        parent.appendChild(strong);
+                    } else {
+                        const em = document.createElement('em');
+                        em.textContent = tok.slice(1, -1);
+                        parent.appendChild(em);
+                    }
+                    last = m.index + tok.length;
+                }
+                if (last < text.length) {
+                    parent.appendChild(document.createTextNode(text.slice(last)));
+                }
+                return parent;
+            }
+
+            /* indentation-based nested lists; returns index after the block */
+            function parseList(lines, start, frag) {
+                const stack = []; // { indent, listEl, liEl }
+                let i = start;
+
+                function makeList(parentEl, ordered) {
+                    const el = document.createElement(ordered ? 'ol' : 'ul');
+                    parentEl.appendChild(el);
+                    return el;
+                }
+
+                function makeItem(listEl, content) {
+                    const li = document.createElement('li');
+                    renderInline(content, li);
+                    listEl.appendChild(li);
+                    return li;
+                }
+
+                while (i < lines.length) {
+                    const line = lines[i];
+
+                    // blank lines only continue the list if a list item follows
+                    if (/^\s*$/.test(line)) {
+                        let j = i + 1;
+                        while (j < lines.length && /^\s*$/.test(lines[j])) j++;
+                        if (stack.length > 0 && j < lines.length && LIST_RE.test(lines[j])) {
+                            i = j;
+                            continue;
+                        }
+                        break;
+                    }
+
+                    const m = line.match(LIST_RE);
+                    if (!m) break;
+
+                    const indent = indentWidth(m[1]);
+                    const ordered = /\d/.test(m[2]);
+                    const content = m[3].replace(/\s+$/, '');
+
+                    if (stack.length === 0) {
+                        const listEl = makeList(frag, ordered);
+                        const li = makeItem(listEl, content);
+                        stack.push({ indent, listEl, liEl: li });
+                        i++;
+                        continue;
+                    }
+
+                    let top = stack[stack.length - 1];
+                    while (stack.length > 1 && indent < top.indent) {
+                        stack.pop();
+                        top = stack[stack.length - 1];
+                    }
+
+                    if (indent > top.indent) {
+                        // deeper → nest inside the previous item
+                        const listEl = makeList(top.liEl, ordered);
+                        const li = makeItem(listEl, content);
+                        stack.push({ indent, listEl, liEl: li });
+                    } else if (ordered !== (top.listEl.tagName === 'OL')) {
+                        // same level but marker type changed → new sibling list
+                        const parentEl = top.listEl.parentNode;
+                        stack.pop();
+                        const listEl = makeList(parentEl, ordered);
+                        const li = makeItem(listEl, content);
+                        stack.push({ indent, listEl, liEl: li });
+                    } else {
+                        const li = makeItem(top.listEl, content);
+                        top.liEl = li;
+                    }
+
+                    i++;
+                }
+
+                return i;
+            }
+
+            /* pipe tables with :--- alignment; returns index after the block */
+            function parseTable(lines, start, frag) {
+                const header = splitRow(lines[start]);
+                const align = splitRow(lines[start + 1]).map(c => {
+                    const t = c.trim();
+                    const left = t.charAt(0) === ':';
+                    const right = t.charAt(t.length - 1) === ':';
+                    if (left && right) return 'center';
+                    if (right) return 'right';
+                    if (left) return 'left';
+                    return '';
+                });
+
+                const table = document.createElement('table');
+                const thead = document.createElement('thead');
+                const headRow = document.createElement('tr');
+
+                header.forEach((cell, idx) => {
+                    const th = document.createElement('th');
+                    if (align[idx]) th.style.textAlign = align[idx];
+                    renderInline(cell, th);
+                    headRow.appendChild(th);
+                });
+
+                thead.appendChild(headRow);
+                table.appendChild(thead);
+
+                let i = start + 2;
+                const tbody = document.createElement('tbody');
+
+                while (i < lines.length) {
+                    const line = lines[i];
+                    if (/^\s*$/.test(line) || line.indexOf('|') === -1) break;
+                    const cells = splitRow(line);
+                    const row = document.createElement('tr');
+                    for (let c = 0; c < header.length; c++) {
+                        const td = document.createElement('td');
+                        if (align[c]) td.style.textAlign = align[c];
+                        renderInline(cells[c] !== undefined ? cells[c] : '', td);
+                        row.appendChild(td);
+                    }
+                    tbody.appendChild(row);
+                    i++;
+                }
+
+                if (tbody.childNodes.length) table.appendChild(tbody);
+                frag.appendChild(table);
+                return i;
+            }
+
+            function renderMarkdown(text) {
+                const lines = text.replace(/\r\n?/g, '\n').split('\n');
+                const frag = document.createDocumentFragment();
+                let paragraph = [];
+                let i = 0;
+
+                function flushParagraph() {
+                    if (paragraph.length === 0) return;
+                    const p = document.createElement('p');
+                    renderInline(paragraph.join('\n'), p);
+                    frag.appendChild(p);
+                    paragraph = [];
+                }
+
+                while (i < lines.length) {
+                    const line = lines[i];
+
+                    // ---- fenced code block ----
+                    const fence = line.match(/^\s*```+\s*(\S*)\s*$/);
+                    if (fence) {
+                        flushParagraph();
+                        const lang = fence[1] || '';
+                        const buf = [];
+                        i++;
+                        while (i < lines.length && !/^\s*```+\s*$/.test(lines[i])) {
+                            buf.push(lines[i]);
+                            i++;
+                        }
+                        if (i < lines.length) i++; // consume closing fence
+                        const pre = document.createElement('pre');
+                        const code = document.createElement('code');
+                        if (lang) code.className = 'lang-' + lang.replace(/[^\w+-]/g, '');
+                        code.textContent = buf.join('\n');
+                        pre.appendChild(code);
+                        frag.appendChild(pre);
+                        continue;
+                    }
+
+                    // ---- table ----
+                    if (line.indexOf('|') !== -1 &&
+                        i + 1 < lines.length &&
+                        isTableDelimiter(lines[i + 1])) {
+                        flushParagraph();
+                        i = parseTable(lines, i, frag);
+                        continue;
+                    }
+
+                    // ---- horizontal rule ----
+                    if (/^\s*---\s*$/.test(line)) {
+                        flushParagraph();
+                        frag.appendChild(document.createElement('hr'));
+                        i++;
+                        continue;
+                    }
+
+                    // ---- headings ----
+                    let hm;
+                    if ((hm = line.match(/^###\s+(.*)$/))) {
+                        flushParagraph();
+                        const h = document.createElement('h3');
+                        renderInline(hm[1].trim(), h);
+                        frag.appendChild(h);
+                        i++;
+                        continue;
+                    }
+                    if ((hm = line.match(/^##\s+(.*)$/))) {
+                        flushParagraph();
+                        const h = document.createElement('h2');
+                        renderInline(hm[1].trim(), h);
+                        frag.appendChild(h);
+                        i++;
+                        continue;
+                    }
+                    if ((hm = line.match(/^#\s+(.*)$/))) {
+                        flushParagraph();
+                        const h = document.createElement('h1');
+                        renderInline(hm[1].trim(), h);
+                        frag.appendChild(h);
+                        i++;
+                        continue;
+                    }
+
+                    // ---- list ----
+                    if (LIST_RE.test(line)) {
+                        flushParagraph();
+                        i = parseList(lines, i, frag);
+                        continue;
+                    }
+
+                    paragraph.push(line);
+                    i++;
+                }
+
+                flushParagraph();
+
+                if (frag.childNodes.length === 0) {
+                    const p = document.createElement('p');
+                    p.className = 'empty';
+                    p.textContent = 'click to start typing…';
+                    frag.appendChild(p);
+                }
+
+                return frag;
+            }
+
+            function updatePreview() {
+                preview.innerHTML = '';
+                preview.appendChild(renderMarkdown(editor.value));
+            }
+
+            // ---------- edit mode toggle ----------
+            let isEditing = false;
+
+            function enterEditMode() {
+                if (isEditing) return;
+                isEditing = true;
+                editorShell.classList.add('editing');
+                editor.focus();
+                // put caret at end if no selection
+                if (editor.selectionStart === 0 && editor.selectionEnd === 0 && editor.value.length > 0) {
+                    editor.setSelectionRange(editor.value.length, editor.value.length);
+                }
+            }
+
+            function exitEditMode() {
+                if (!isEditing) return;
+                isEditing = false;
+                editorShell.classList.remove('editing');
+                updatePreview();
+                saveTextToStorage();
+            }
+
+            preview.addEventListener('click', enterEditMode);
+
+            editor.addEventListener('blur', () => {
+                // small delay so click events on footer buttons still register
+                setTimeout(() => {
+                    if (document.activeElement !== editor) {
+                        exitEditMode();
+                    }
+                }, 50);
+            });
+
+            // ---------- history storage ----------
+            function totalHistoryBytes() {
+                try {
+                    return JSON.stringify(history).length;
+                } catch (e) {
+                    return 0;
+                }
+            }
+
+            function trimHistoryToBudget() {
+                while (history.length > MAX_HISTORY) history.shift();
+                while (history.length > 2 && totalHistoryBytes() > MAX_TOTAL_BYTES) {
+                    const drop = Math.max(1, Math.floor(history.length / 4));
+                    history.splice(0, drop);
+                }
+            }
+
+            function saveHistoryToStorage() {
+                trimHistoryToBudget();
+                try {
+                    localStorage.setItem(HISTORY_KEY, JSON.stringify(history));
+                } catch (e) {
+                    if (e.name === 'QuotaExceededError' || e.code === 22) {
+                        history = history.slice(Math.floor(history.length / 2));
+                        try {
+                            localStorage.setItem(HISTORY_KEY, JSON.stringify(history));
+                        } catch (e2) {
+                            console.warn('could not save history to localStorage');
+                        }
+                    }
+                }
+                updateHistoryDisplay();
+                updateMemDisplay();
+            }
+
+            // ---------- text save ----------
+            let saveTimer = null;
+            function saveTextToStorage() {
+                const text = editor.value;
+                try {
+                    localStorage.setItem(STORAGE_KEY, text);
+                    saveStatus.textContent = '💾 saved';
+                    saveStatus.classList.add('saved');
+                } catch (e) {
+                    saveStatus.textContent = '⚠️ storage full';
+                    saveStatus.classList.remove('saved');
+                }
+                if (saveTimer) clearTimeout(saveTimer);
+                saveTimer = setTimeout(() => {
+                    saveStatus.textContent = '💾 ready';
+                    saveStatus.classList.remove('saved');
+                    saveTimer = null;
+                }, 1800);
+            }
+
+            function updateHistoryDisplay() {
+                historyInfo.textContent = `↩ history: ${history.length}`;
+            }
+
+            function updateMemDisplay() {
+                const kb = totalHistoryBytes() / 1024;
+                memInfo.textContent = kb < 10
+                    ? `≈ ${kb.toFixed(1)} KB`
+                    : `≈ ${Math.round(kb)} KB`;
+            }
+
+            // ---------- smart coalescing ----------
+            let lastCommittedText = history[history.length - 1] || '';
+
+            function diffRegion(a, b) {
+                if (a === b) return null;
+                const minLen = Math.min(a.length, b.length);
+                let start = 0;
+                while (start < minLen && a[start] === b[start]) start++;
+                let endA = a.length;
+                let endB = b.length;
+                while (endA > start && endB > start && a[endA - 1] === b[endB - 1]) {
+                    endA--;
+                    endB--;
+                }
+                return {
+                    removed: a.slice(start, endA),
+                    added: b.slice(start, endB)
+                };
+            }
+
+            function isWordLevelEdit(diff) {
+                if (!diff) return false;
+                const { removed, added } = diff;
+                const removedLen = removed.length;
+                const addedLen = added.length;
+
+                if (removedLen === 0 || addedLen === 0) {
+                    const token = removedLen === 0 ? added : removed;
+                    if (token.length > WORD_COALESCE_LIMIT) return false;
+                    if (/\s/.test(token)) return false;
+                    return true;
+                }
+
+                if (removedLen <= WORD_COALESCE_LIMIT && addedLen <= WORD_COALESCE_LIMIT) {
+                    if (/\s/.test(removed) || /\s/.test(added)) return false;
+                    return true;
+                }
+
+                return false;
+            }
+
+            function pushHistory(text, { coalesce = true } = {}) {
+                if (history.length > 0 && history[history.length - 1] === text) {
+                    return;
+                }
+
+                if (coalesce && history.length >= 2) {
+                    const diff = diffRegion(lastCommittedText, text);
+                    if (isWordLevelEdit(diff)) {
+                        history[history.length - 1] = text;
+                        lastCommittedText = text;
+                        saveHistoryToStorage();
+                        return;
+                    }
+                }
+
+                history.push(text);
+                lastCommittedText = text;
+                trimHistoryToBudget();
+                saveHistoryToStorage();
+            }
+
+            // ---------- input ----------
+            function onInput() {
+                saveTextToStorage();
+                // live preview update while typing is optional;
+                // we update preview on exit to keep typing snappy
+                if (window._historyDebounce) clearTimeout(window._historyDebounce);
+                window._historyDebounce = setTimeout(() => {
+                    if (history.length === 0 || history[history.length - 1] !== editor.value) {
+                        pushHistory(editor.value);
+                    }
+                    window._historyDebounce = null;
+                }, 180);
+            }
+
+            // ---------- undo / redo ----------
+            let historyIndex = history.length - 1;
+
+            function syncHistoryIndex() {
+                const current = editor.value;
+                for (let i = history.length - 1; i >= 0; i--) {
+                    if (history[i] === current) {
+                        historyIndex = i;
+                        return;
+                    }
+                }
+                historyIndex = history.length - 1;
+            }
+
+            function undo() {
+                syncHistoryIndex();
+                if (historyIndex <= 0) return;
+                historyIndex--;
+                editor.value = history[historyIndex];
+                lastCommittedText = editor.value;
+                saveTextToStorage();
+                if (!isEditing) updatePreview();
+                updateHistoryDisplay();
+            }
+
+            function redo() {
+                syncHistoryIndex();
+                if (historyIndex >= history.length - 1) return;
+                historyIndex++;
+                editor.value = history[historyIndex];
+                lastCommittedText = editor.value;
+                saveTextToStorage();
+                if (!isEditing) updatePreview();
+                updateHistoryDisplay();
+            }
+
+            // ---------- Ctrl+S snapshot ----------
+            function manualSnapshot() {
+                const current = editor.value;
+                if (history.length > 0 && history[history.length - 1] === current) {
+                    flashSnap('already saved');
+                    return;
+                }
+                history.push(current);
+                lastCommittedText = current;
+                trimHistoryToBudget();
+                saveHistoryToStorage();
+                saveTextToStorage();
+                flashSnap('snapshot');
+            }
+
+            let snapTimer = null;
+            function flashSnap(label) {
+                saveStatus.textContent = `📌 ${label}`;
+                saveStatus.classList.add('snap');
+                saveStatus.classList.remove('saved');
+                if (snapTimer) clearTimeout(snapTimer);
+                snapTimer = setTimeout(() => {
+                    saveStatus.textContent = '💾 ready';
+                    saveStatus.classList.remove('snap');
+                    snapTimer = null;
+                }, 1600);
+            }
+
+            // ---------- clear history ----------
+            function clearHistory() {
+                const currentText = editor.value;
+                history = [currentText];
+                historyIndex = 0;
+                lastCommittedText = currentText;
+                saveHistoryToStorage();
+                updateHistoryDisplay();
+                saveTextToStorage();
+            }
+
+            // ---------- keyboard ----------
+            function handleKeyDown(e) {
+                if (e.ctrlKey && e.key.toLowerCase() === 's' && !e.shiftKey && !e.altKey && !e.metaKey) {
+                    e.preventDefault();
+                    manualSnapshot();
+                    return;
+                }
+                if (e.ctrlKey && e.key.toLowerCase() === 'z' && !e.shiftKey && !e.altKey && !e.metaKey) {
+                    e.preventDefault();
+                    undo();
+                    return;
+                }
+                if (e.ctrlKey && e.key.toLowerCase() === 'y' && !e.shiftKey && !e.altKey && !e.metaKey) {
+                    e.preventDefault();
+                    redo();
+                    return;
+                }
+                if (e.ctrlKey && e.shiftKey && e.key.toLowerCase() === 'z' && !e.altKey && !e.metaKey) {
+                    e.preventDefault();
+                    redo();
+                    return;
+                }
+                // Escape exits edit mode
+                if (e.key === 'Escape' && isEditing) {
+                    editor.blur();
+                    return;
+                }
+            }
+
+            // ---------- listeners ----------
+            editor.addEventListener('input', onInput);
+            editor.addEventListener('keydown', handleKeyDown);
+            clearHistoryBtn.addEventListener('click', clearHistory);
+
+            // global keydown so Ctrl+Z/Y work even when not focused (e.g. in preview)
+            document.addEventListener('keydown', (e) => {
+                if (document.activeElement === editor) return; // already handled
+                if (e.ctrlKey && e.key.toLowerCase() === 'z' && !e.shiftKey && !e.altKey && !e.metaKey) {
+                    e.preventDefault();
+                    undo();
+                } else if (e.ctrlKey && e.key.toLowerCase() === 'y' && !e.shiftKey && !e.altKey && !e.metaKey) {
+                    e.preventDefault();
+                    redo();
+                } else if (e.ctrlKey && e.shiftKey && e.key.toLowerCase() === 'z' && !e.altKey && !e.metaKey) {
+                    e.preventDefault();
+                    redo();
+                } else if (e.ctrlKey && e.key.toLowerCase() === 's' && !e.shiftKey && !e.altKey && !e.metaKey) {
+                    e.preventDefault();
+                    manualSnapshot();
+                }
+            });
+
+            // ---------- initial render ----------
+            updateHistoryDisplay();
+            updateMemDisplay();
+            saveStatus.textContent = '💾 ready';
+            syncHistoryIndex();
+            updatePreview();
+
+            window.addEventListener('beforeunload', () => {
+                if (window._historyDebounce) {
+                    clearTimeout(window._historyDebounce);
+                    if (history.length === 0 || history[history.length - 1] !== editor.value) {
+                        pushHistory(editor.value);
+                    }
+                    window._historyDebounce = null;
+                }
+                saveTextToStorage();
+            });
+
+            function immediateHistorySync() {
+                if (window._historyDebounce) {
+                    clearTimeout(window._historyDebounce);
+                    window._historyDebounce = null;
+                }
+                const currentText = editor.value;
+                if (history.length === 0 || history[history.length - 1] !== currentText) {
+                    pushHistory(currentText);
+                }
+                syncHistoryIndex();
+            }
+
+            editor.addEventListener('paste', () => setTimeout(immediateHistorySync, 0));
+            editor.addEventListener('drop', () => setTimeout(immediateHistorySync, 0));
+
+        })();
+    </script>
+</body>
+</html>
